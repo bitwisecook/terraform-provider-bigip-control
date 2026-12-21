@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: MIT
+
+package provider
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/bitwisecook/bigip-control-rs/bindings/go/adaptor/native"
+	catalogue "github.com/bitwisecook/terraform-provider-bigipcontrol/internal/schema"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/providerserver"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	tf "github.com/hashicorp/terraform-plugin-testing/helper/resource"
+)
+
+func poolResource(opened *client) *objectResource {
+	for _, spec := range catalogue.Resources {
+		if spec.Kind == "ltm/pool" {
+			return &objectResource{spec: spec, client: opened}
+		}
+	}
+	panic("generated pool schema is missing")
+}
+
+func TestImportAdoptsTheObservedObjectWithoutChangingIt(t *testing.T) {
+	ctx := context.Background()
+	lab, err := native.NewFixturePool("/P/shared", []native.FixtureMember{{Name: "/P/web1:80", Ratio: 2}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lab.Close()
+	opened := fixtureClient(t, t.TempDir(), lab, false)
+	r := poolResource(opened)
+	response := resource.ImportStateResponse{State: tfsdk.State{Schema: r.schema()}}
+	r.ImportState(ctx, resource.ImportStateRequest{ID: "/P/shared"}, &response)
+	if response.Diagnostics.HasError() {
+		t.Fatal(response.Diagnostics)
+	}
+	for name, expect := range map[string]string{"name": "/P/shared", "id": "edge:/P/shared", "load_balancing_mode": "round-robin"} {
+		var actual string
+		if ds := response.State.GetAttribute(ctx, path.Root(name), &actual); ds.HasError() || actual != expect {
+			t.Fatalf("%s: %q, diagnostics %v", name, actual, ds)
+		}
+	}
+	device, err := opened.adaptor.Device("edge")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer device.Close()
+	claims, err := device.Claims([]native.Key{{Kind: "ltm/pool", Name: "/P/shared"}})
+	if err != nil || len(claims) != 1 || claims[0] == nil || claims[0].Owner != r.owner("/P/shared") || lab.Writes() != 0 {
+		t.Fatalf("claim = %+v, writes = %d, error = %v", claims, lab.Writes(), err)
+	}
+}
+
+func TestTerraformAppliesGeneratedPoolResource(t *testing.T) {
+	lab, err := native.NewFixturePool("/P/shared", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lab.Close()
+	directory := t.TempDir()
+	opened := fixtureClient(t, directory, lab, false)
+	config := fmt.Sprintf(`
+provider "bigipcontrol" {
+  endpoint = "fixture"
+  authority = "edge"
+  username = "test"
+  journal = %q
+}
+resource "bigipcontrol_ltm_pool" "web" {
+  name = "/P/backend"
+  accept_irreversible = true
+  load_balancing_mode = "ratio-member"
+}
+`, directory)
+	update := strings.Replace(config, "ratio-member", "least-connections-member", 1)
+	tf.UnitTest(t, tf.TestCase{
+		ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){
+			"bigipcontrol": providerserver.NewProtocol6WithError(&controller{
+				open: func(context.Context, configuration) (*client, error) { return opened, nil },
+			}),
+		},
+		Steps: []tf.TestStep{
+			{Config: config, Check: tf.TestCheckResourceAttr("bigipcontrol_ltm_pool.web", "id", "edge:/P/backend")},
+			{Config: update, Check: tf.TestCheckResourceAttr("bigipcontrol_ltm_pool.web", "load_balancing_mode", "least-connections-member")},
+			{Config: update, PlanOnly: true},
+		},
+	})
+	device, err := opened.adaptor.Device("edge")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer device.Close()
+	claims, err := device.Claims([]native.Key{{Kind: "ltm/pool", Name: "/P/backend"}})
+	if err != nil || len(claims) != 1 || claims[0] != nil || lab.Commits() != 3 {
+		t.Fatalf("destroy must delete the pool and release its claim: commits %d, claims %+v, error %v",
+			lab.Commits(), claims, err)
+	}
+}

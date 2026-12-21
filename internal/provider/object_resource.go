@@ -1,0 +1,526 @@
+// SPDX-License-Identifier: MIT
+
+package provider
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+
+	"github.com/bitwisecook/bigip-control-rs/bindings/go/adaptor/native"
+	catalogue "github.com/bitwisecook/terraform-provider-bigipcontrol/internal/schema"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+)
+
+const deletePreview = "delete_preview"
+
+type objectResource struct {
+	spec   catalogue.Resource
+	client *client
+}
+
+func (r *objectResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_" + r.spec.Name
+}
+
+func (r *objectResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	resp.Schema = r.schema()
+}
+
+func (r *objectResource) schema() schema.Schema {
+	shape := r.spec.Schema()
+	shape.Attributes["accept_irreversible"] = schema.BoolAttribute{Optional: true}
+	shape.Attributes["preview"] = schema.StringAttribute{Computed: true, Description: "JSON preview from the checked transaction."}
+	shape.Attributes["in_sync"] = schema.BoolAttribute{Computed: true}
+	shape.Attributes["run_id"] = schema.StringAttribute{Computed: true}
+	shape.Attributes[approvedPlan] = schema.StringAttribute{Computed: true, Sensitive: true}
+	return shape
+}
+
+func (r *objectResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
+	if req.ProviderData == nil {
+		return
+	}
+	data, ok := req.ProviderData.(*client)
+	if !ok {
+		resp.Diagnostics.AddError("Configure BIG-IP object", "Expected a BIG-IP provider client.")
+		return
+	}
+	r.client = data
+}
+
+func (r *objectResource) execution() *layer {
+	return &layer{kind: "object/" + r.spec.Kind, client: r.client}
+}
+
+func (r *objectResource) owner(name string) string {
+	return "terraform-" + r.execution().identity(input{Name: name})
+}
+
+func objectInput(desired types.Object, deleting bool) (input, bool) {
+	fields := desired.Attributes()
+	name, ok := fields["name"].(types.String)
+	if !ok || name.IsUnknown() || name.IsNull() {
+		return input{}, false
+	}
+	accept, _ := fields["accept_irreversible"].(types.Bool)
+	if accept.IsUnknown() {
+		return input{}, false
+	}
+	in := input{Name: name.ValueString(), Engine: "object", Irreversible: accept.ValueBool()}
+	if deleting {
+		in.Document = "delete"
+		return in, true
+	}
+	for _, key := range []string{"id", "run_id", "preview", approvedPlan, "in_sync"} {
+		delete(fields, key)
+	}
+	payload, _ := json.Marshal(intent(fields))
+	in.Document = fingerprint(string(payload))
+	return in, true
+}
+
+// Canonicalizes unordered blocks to identify the same configuration after a
+// provider restart. Computed state and the stored plan are not part of it.
+func intent(fields map[string]attr.Value) map[string]any {
+	result := make(map[string]any, len(fields))
+	for name, value := range fields {
+		result[name] = intentValue(value)
+	}
+	return result
+}
+
+func intentValue(value attr.Value) any {
+	if value.IsNull() || value.IsUnknown() {
+		return value.String()
+	}
+	switch value := value.(type) {
+	case types.Object:
+		return intent(value.Attributes())
+	case types.Set:
+		var keys []string
+		for _, element := range value.Elements() {
+			encoded, _ := json.Marshal(intentValue(element))
+			keys = append(keys, string(encoded))
+		}
+		slices.Sort(keys)
+		return keys
+	default:
+		return value.String()
+	}
+}
+
+func (r *objectResource) draft(ctx context.Context, in input, deleting, creating bool, config objectConfig) (proposal, bool, error) {
+	engine := r.execution()
+	pending, err := engine.pending(in)
+	if err != nil {
+		return proposal{}, false, err
+	}
+	if pending.Request != "" {
+		if pending.Input != engine.inputKey(in) {
+			return proposal{}, false, fmt.Errorf("the earlier apply must settle using its original configuration")
+		}
+		return pending, true, nil
+	}
+	device, err := r.client.adaptor.Device(r.client.authority)
+	if err != nil {
+		return proposal{}, false, err
+	}
+	defer device.Close()
+	key, err := device.Key(r.spec.Kind, in.Name)
+	if err != nil {
+		return proposal{}, false, err
+	}
+	observed, view, err := r.client.readObject(ctx, r.spec.Kind, in.Name)
+	if err != nil {
+		return proposal{}, false, err
+	}
+	if view != nil {
+		defer view.Close()
+	}
+	if deleting && observed == nil {
+		return proposal{Input: engine.inputKey(in)}, false, nil
+	}
+	if observed != nil {
+		if creating {
+			last, err := engine.locator(in)
+			if err != nil {
+				return proposal{}, false, err
+			}
+			if last.Completed == "" || last.Input != engine.inputKey(in) {
+				return proposal{}, false, fmt.Errorf("import %s into Terraform before managing it", key)
+			}
+			// Resume the already completed create so apply can finish its claim.
+			return last, true, nil
+		}
+		claims, err := device.Claims([]native.Key{key})
+		if err != nil {
+			return proposal{}, false, err
+		}
+		if len(claims) != 1 || claims[0] == nil || claims[0].Owner != r.owner(in.Name) {
+			return proposal{}, false, fmt.Errorf("import %s to adopt it before managing its fields", key)
+		}
+	}
+
+	tx, err := device.Transaction("")
+	if err != nil {
+		return proposal{}, false, err
+	}
+	defer tx.Close()
+	if err := tx.SetOwner(r.owner(in.Name)); err != nil {
+		return proposal{}, false, err
+	}
+	if deleting {
+		err = tx.Delete(key)
+	} else {
+		err = config.draft(tx, key, observed)
+	}
+	if err != nil {
+		return proposal{}, false, err
+	}
+	if err := tx.Load(ctx); err != nil {
+		return proposal{}, false, err
+	}
+	preview, err := tx.Preview()
+	if err != nil {
+		return proposal{}, false, err
+	}
+	if !preview.Ready() {
+		if blocks := preview.Blockers(); len(blocks) > 0 {
+			return proposal{}, false, blocks[0]
+		}
+		return proposal{}, false, fmt.Errorf("the object preview is incomplete")
+	}
+	return engine.proposalOf(tx, preview, in)
+}
+
+func (r *objectResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if r.client == nil {
+		return
+	}
+	var config, planned, previous types.Object
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &planned)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &previous)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	deleting := planned.IsNull()
+	source := config
+	if deleting {
+		source = previous
+	}
+	in, known := objectInput(source, deleting)
+	if !known {
+		return
+	}
+	var edits objectConfig
+	if !deleting {
+		var err error
+		edits, err = objectEdits(r.spec, config.Attributes(), planned.Attributes(), previous.Attributes())
+		if err != nil {
+			resp.Diagnostics.AddError("Compile BIG-IP object", err.Error())
+			return
+		}
+	}
+	proposal, changed, err := r.draft(ctx, in, deleting, previous.IsNull(), edits)
+	if err != nil {
+		resp.Diagnostics.AddError("Preview BIG-IP object", err.Error())
+		return
+	}
+	if deleting {
+		packet, err := json.Marshal(proposal)
+		if err != nil {
+			resp.Diagnostics.AddError("Save BIG-IP delete preview", err.Error())
+			return
+		}
+		resp.Diagnostics.Append(resp.Private.SetKey(ctx, deletePreview, packet)...)
+		return
+	}
+	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("id"), types.StringValue(r.client.objectID(in.Name)))...)
+	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("in_sync"), types.BoolValue(true))...)
+	if !changed && !previous.IsNull() {
+		for _, name := range []string{"preview", "run_id", approvedPlan} {
+			resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root(name), previous.Attributes()[name])...)
+		}
+		// A changed configuration that has no effects still needs its own approval.
+		if approved, ok := previous.Attributes()[approvedPlan].(types.String); ok {
+			var old struct{ Input string }
+			if json.Unmarshal([]byte(approved.ValueString()), &old) == nil && old.Input == proposal.Input {
+				return
+			}
+		}
+	}
+	packet, err := json.Marshal(proposal)
+	if err != nil {
+		resp.Diagnostics.AddError("Save BIG-IP object preview", err.Error())
+		return
+	}
+	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root(approvedPlan), types.StringValue(string(packet)))...)
+	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("preview"), types.StringValue(proposal.Preview))...)
+	if changed {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("run_id"), types.StringUnknown())...)
+	} else if previous.IsNull() {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("run_id"), types.StringValue(""))...)
+	}
+}
+
+func (r *objectResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var state types.Object
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	in, known := objectInput(state, false)
+	if !known || resp.Diagnostics.HasError() || r.client == nil {
+		return
+	}
+	pending, err := r.execution().pending(in)
+	if err != nil {
+		resp.Diagnostics.AddError("Read BIG-IP run locator", err.Error())
+		return
+	}
+	if pending.Request != "" {
+		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("in_sync"), types.BoolValue(false))...)
+		return
+	}
+	observed, view, err := r.client.readObject(ctx, r.spec.Kind, in.Name)
+	if err != nil {
+		resp.Diagnostics.AddError("Read BIG-IP object", err.Error())
+		return
+	}
+	if observed == nil {
+		resp.State.RemoveResource(ctx)
+		return
+	}
+	defer view.Close()
+	r.refresh(ctx, &resp.State, state, observed, false, &resp.Diagnostics)
+}
+
+func (r *objectResource) refresh(ctx context.Context, state *tfsdk.State, base types.Object,
+	observed *native.Observation, apply bool, diags *diag.Diagnostics) {
+	values := base.Attributes()
+	spec := r.schema()
+	shape := spec.Type().(types.ObjectType)
+	for name, field := range r.spec.Fields {
+		previous := values[name]
+		if apply && !previous.IsUnknown() {
+			if wanted, ok := previous.(types.Set); ok && len(wanted.Elements()) != 0 {
+				value := projectField(ctx, shape.AttrTypes[name], field, observed, diags)
+				values[name] = fillPartReadback(ctx, wanted, value.(types.Set), diags)
+			}
+			continue
+		}
+		if !apply && previous.IsNull() {
+			if definition := spec.Attributes[name]; definition == nil || !definition.IsComputed() {
+				continue
+			}
+		}
+		value := projectField(ctx, shape.AttrTypes[name], field, observed, diags)
+		if value == nil {
+			continue
+		}
+		if value.IsNull() && !apply {
+			fieldState, supplied := observed.Field(field.ID)
+			if !supplied || fieldState.State == native.Unread || fieldState.State == native.Opaque {
+				continue
+			}
+		}
+		values[name] = value
+	}
+	result, diagnostics := types.ObjectValue(shape.AttrTypes, values)
+	diags.Append(diagnostics...)
+	if !diags.HasError() {
+		diags.Append(state.Set(ctx, result)...)
+	}
+}
+
+// Preserve planned part values and resolve only computed attributes from
+// readback. Terraform identifies the parts by name rather than their order.
+func fillPartReadback(ctx context.Context, wanted, actual types.Set, diags *diag.Diagnostics) types.Set {
+	byName, err := collection(actual)
+	if err != nil {
+		diags.AddError("Read BIG-IP parts", err.Error())
+		return wanted
+	}
+	elements := wanted.Elements()
+	for index, raw := range elements {
+		part := raw.(types.Object)
+		fields := part.Attributes()
+		name := fields["name"].(types.String).ValueString()
+		typesByName := part.AttributeTypes(ctx)
+		for field, value := range fields {
+			if !value.IsUnknown() {
+				continue
+			}
+			readback := byName[name][field]
+			if readback == nil {
+				readback = nullValue(ctx, typesByName[field], diags)
+			}
+			fields[field] = readback
+		}
+		value, ds := types.ObjectValue(typesByName, fields)
+		diags.Append(ds...)
+		elements[index] = value
+	}
+	result, ds := types.SetValue(wanted.ElementType(ctx), elements)
+	diags.Append(ds...)
+	return result
+}
+
+func (r *objectResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	if r.client == nil {
+		resp.Diagnostics.AddError("Import BIG-IP object", "The BIG-IP provider is not configured.")
+		return
+	}
+	observed, view, err := r.client.readObject(ctx, r.spec.Kind, req.ID)
+	if err != nil || observed == nil {
+		resp.Diagnostics.AddError("Import BIG-IP object", fmt.Sprintf("Could not observe %s: %v", req.ID, err))
+		return
+	}
+	defer view.Close()
+	device, err := r.client.adaptor.Device(r.client.authority)
+	if err != nil {
+		resp.Diagnostics.AddError("Open BIG-IP device", err.Error())
+		return
+	}
+	defer device.Close()
+	// Convert the full state before committing the ownership claim.
+	shape := r.schema().Type().(types.ObjectType)
+	values := project(ctx, shape, r.spec.Fields, observed, &resp.Diagnostics)
+	values["id"] = types.StringValue(r.client.objectID(req.ID))
+	values["in_sync"] = types.BoolValue(true)
+	result, diags := types.ObjectValue(shape.AttrTypes, values)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if _, err := device.Adopt(ctx, []native.Key{observed.Key()}, native.Adoption{
+		Owner: r.owner(req.ID), Actor: "terraform", Approval: "terraform import", Expected: view,
+	}); err != nil {
+		resp.Diagnostics.AddError("Adopt BIG-IP object", err.Error())
+		return
+	}
+	resp.Diagnostics.Append(resp.State.Set(ctx, result)...)
+}
+
+func (r *objectResource) apply(ctx context.Context, config tfsdk.Config, plan tfsdk.Plan, state *tfsdk.State, creating bool, diags *diag.Diagnostics) {
+	var desired, planned types.Object
+	diags.Append(config.Get(ctx, &desired)...)
+	diags.Append(plan.Get(ctx, &planned)...)
+	in, known := objectInput(desired, false)
+	if !known || diags.HasError() || r.client == nil {
+		return
+	}
+	packet := planned.Attributes()[approvedPlan].(types.String).ValueString()
+	id, err := r.execution().apply(ctx, in, []byte(packet))
+	if err != nil {
+		diags.AddError("Apply BIG-IP object", applyError(id, err))
+		return
+	}
+	observed, view, err := r.client.readObject(ctx, r.spec.Kind, in.Name)
+	if err != nil || observed == nil {
+		diags.AddError("Read BIG-IP object after apply", fmt.Sprintf("Could not observe %s: %v", in.Name, err))
+		return
+	}
+	defer view.Close()
+	if creating {
+		if err := r.adoptCreated(ctx, observed.Key(), view, id); err != nil {
+			diags.AddError("Claim the created BIG-IP object", err.Error())
+			return
+		}
+	}
+	state.Raw = plan.Raw
+	if id != "" {
+		diags.Append(state.SetAttribute(ctx, path.Root("run_id"), types.StringValue(id))...)
+	}
+	var loaded types.Object
+	diags.Append(state.Get(ctx, &loaded)...)
+	if !diags.HasError() {
+		r.refresh(ctx, state, loaded, observed, true, diags)
+	}
+}
+
+func (r *objectResource) adoptCreated(ctx context.Context, key native.Key, view *native.View, id string) error {
+	if id == "" {
+		return fmt.Errorf("import %s before claiming it", key)
+	}
+	run, err := r.client.adaptor.Run(ctx, id)
+	if err != nil {
+		return err
+	}
+	defer run.Close()
+	status, err := run.Status(ctx)
+	if err != nil {
+		return err
+	}
+	if status.State != "committed" {
+		return fmt.Errorf("run %s did not create %s; import the existing object before claiming it", id, key)
+	}
+	device, err := r.client.adaptor.Device(r.client.authority)
+	if err != nil {
+		return err
+	}
+	defer device.Close()
+	claims, err := device.Claims([]native.Key{key})
+	if err != nil {
+		return err
+	}
+	if len(claims) == 1 && claims[0] != nil && claims[0].Owner == r.owner(key.Name) {
+		return nil
+	}
+	_, err = device.Adopt(ctx, []native.Key{key}, native.Adoption{
+		Owner: r.owner(key.Name), Actor: "terraform", Approval: "checked Terraform create", Expected: view,
+	})
+	return err
+}
+
+func (r *objectResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	r.apply(ctx, req.Config, req.Plan, &resp.State, true, &resp.Diagnostics)
+}
+
+func (r *objectResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	r.apply(ctx, req.Config, req.Plan, &resp.State, false, &resp.Diagnostics)
+}
+
+func (r *objectResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var old types.Object
+	resp.Diagnostics.Append(req.State.Get(ctx, &old)...)
+	in, known := objectInput(old, true)
+	if !known || resp.Diagnostics.HasError() || r.client == nil {
+		return
+	}
+	packet, diags := req.Private.GetKey(ctx, deletePreview)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	id, err := r.execution().apply(ctx, in, packet)
+	if err != nil {
+		resp.Diagnostics.AddError("Delete BIG-IP object", applyError(id, err))
+		return
+	}
+	device, err := r.client.adaptor.Device(r.client.authority)
+	if err != nil {
+		resp.Diagnostics.AddError("Open BIG-IP device", err.Error())
+		return
+	}
+	defer device.Close()
+	key, err := device.Key(r.spec.Kind, in.Name)
+	if err == nil {
+		var claims []*native.Claim
+		claims, err = device.Claims([]native.Key{key})
+		if err == nil && len(claims) == 1 && claims[0] != nil && claims[0].Owner == r.owner(in.Name) {
+			_, err = device.Relinquish(ctx, []native.Key{key}, r.owner(in.Name), "terraform", "checked Terraform delete")
+		}
+	}
+	if err != nil {
+		resp.Diagnostics.AddError("Release BIG-IP object claim after delete", err.Error())
+		return
+	}
+	resp.State.RemoveResource(ctx)
+}

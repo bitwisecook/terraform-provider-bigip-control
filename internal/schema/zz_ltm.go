@@ -681,10 +681,6 @@ func ltmProfileClientSsl() schema.Schema {
 				Description: "tm-partition.",
 				Default:     stringdefault.StaticString("Common"),
 			},
-			"passphrase": schema.StringAttribute{
-				Optional:    true,
-				Description: "passphrase.",
-			},
 			"peer_cert_mode": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
@@ -704,10 +700,6 @@ func ltmProfileClientSsl() schema.Schema {
 			"proxy_ca_key": schema.StringAttribute{
 				Optional:    true,
 				Description: "proxy-ca-key.",
-			},
-			"proxy_ca_passphrase": schema.StringAttribute{
-				Optional:    true,
-				Description: "proxy-ca-passphrase.",
 			},
 			"proxy_ssl": schema.StringAttribute{
 				Optional:    true,
@@ -960,10 +952,6 @@ func ltmProfileServerSsl() schema.Schema {
 				Computed:    true,
 				Description: "tm-partition.",
 				Default:     stringdefault.StaticString("Common"),
-			},
-			"passphrase": schema.StringAttribute{
-				Optional:    true,
-				Description: "passphrase.",
 			},
 			"peer_cert_mode": schema.StringAttribute{
 				Optional:    true,
