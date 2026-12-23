@@ -166,11 +166,12 @@ can delete what another tool added later.
 
 The plan warns of these effects:
 
-- It names each VLAN, self IP, route, tunnel and SNMP community that DO would delete, and
+- It names each VLAN, self IP, route and tunnel that DO would delete, and
   each module that DO would change.
-- It does not show the name of an SNMP community, because DO uses the community string as
-  the name. It says only that DO removes or creates one. The sensitive attribute
-  `approved_plan` still holds these names, so protect the state and the plan file.
+- It gives only the number of SNMP communities that DO would remove or create, because DO
+  uses the community string as the name. The strings are not in the state or the plan file.
+  If somebody replaces one community with another between the plan and the apply, their
+  number stays the same and the apply does not notice.
 - For other classes with named objects, such as trunks, it says that a delete is possible.
   Nobody has tested these classes.
 - It says so if DO's record or its inspection of the device cannot be read. Then the list
@@ -493,6 +494,14 @@ terraform state replace-provider bitwisecook/bigipcontrol bitwisecook/bigip-cont
 
 The resource types and the journal do not change. Make a new plan, because Terraform
 refuses a plan that it saved before the change.
+
+**Declarative Onboarding.** Two things apply to a build with an SDK before `ef88c8e6`:
+
+- Finish each open DO run before you update, with an apply of the same configuration. The
+  library refuses an older draft, and you must plan again.
+- The state, the plan files and the journal of such a build can have the SNMP community
+  strings of the device in plain text. If you used DO with it, change each community string
+  of that device. A new build does not remove the strings from the old files.
 
 ### Replacement
 

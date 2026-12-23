@@ -193,10 +193,15 @@ func TestOnboardingPreviewsNativeProvisioningAndDOWithoutEffects(t *testing.T) {
 			t.Fatal("the DO license escaped the protected document")
 		}
 		// DO uses the community string as the name of the object.
-		if strings.Contains(planned.Preview, "fixture-new") || strings.Contains(planned.Preview, "fixture, ") {
-			t.Fatalf("the preview names an SNMP community: %s", planned.Preview)
+		kept := planned.Preview + string(planned.Stored)
+		if strings.Contains(kept, "fixture-new") || strings.Contains(kept, "fixture, ") {
+			t.Fatalf("the preview or the stored draft names an SNMP community: %s", kept)
 		}
-		if hidden := strings.Contains(planned.Preview, "remove SnmpCommunity /Common/(hidden)"); hidden != (example.Engine == "do") {
+		effect := map[string]string{"community": "remove each SnmpCommunity that the document does not name"}[example.Name]
+		if example.Engine == "do" && effect == "" {
+			effect = "remove 1 SnmpCommunity with a hidden name"
+		}
+		if !strings.Contains(planned.Preview, effect) {
 			t.Fatalf("the preview must say that DO removes a community: %s", planned.Preview)
 		}
 		var shown diag.Diagnostics

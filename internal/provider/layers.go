@@ -27,9 +27,8 @@ const approvedPlan = "approved_plan"
 
 // The texts of the attributes that every resource has.
 const (
-	acceptText = "Accepts the effects that the plan shows as not possible to undo. Without it, the apply refuses such a change."
-	runText    = "ID in the journal of the run that made the last change."
-	// The library restores this draft, so it can hold names that the preview hides.
+	acceptText   = "Accepts the effects that the plan shows as not possible to undo. Without it, the apply refuses such a change."
+	runText      = "ID in the journal of the run that made the last change."
 	approvedText = "Checked transaction that the apply restores. It has no protected input, but it can have the names of objects on the device, so protect the state and the plan file."
 )
 
