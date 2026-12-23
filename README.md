@@ -479,6 +479,26 @@ object and the create of the new one. Apply sends each only if its checked
 preview still holds. If a reply is lost, apply again with the same journal. The
 provider finds the run and sends nothing twice.
 
+**External data groups.** BIG-IP takes the file of an external data group only when it
+creates the group. To use another file, give the group a new name too. Terraform refuses
+a plan that replaces the group under the same name, because an iRule can still use it.
+Create the new group first, and let the iRule take its name from the resource:
+
+```hcl
+resource "bigipcontrol_ltm_data_group_external" "hosts" {
+  name               = "/Common/hosts_v2"
+  external_file_name = "/Common/hosts_v2"
+
+  lifecycle { create_before_destroy = true }
+}
+```
+
+In the text of the iRule, write `${bigipcontrol_ltm_data_group_external.hosts.name}`
+where it names the group. Terraform then creates the new group, changes the iRule and
+deletes the old group, each in its own transaction. The new file must be on the device
+before the apply, and the provider does not put it there. The present library has no
+capability record for external data groups, so it refuses these writes.
+
 ### Inputs from other resources
 
 A value that another resource supplies during apply is not known in the plan.

@@ -103,3 +103,14 @@ resource "bigipcontrol_ltm_pool" "web" {
 			lab.Commits(), claims, err)
 	}
 }
+
+func TestAnExternalDataGroupIsNotReplacedUnderItsName(t *testing.T) {
+	if err := refuseReplacement("ltm/data-group/external", "/P/hosts", "/P/hosts"); err == nil || !strings.Contains(err.Error(), "another name") {
+		t.Fatalf("an iRule can still use the group: %v", err)
+	}
+	for _, allowed := range [][3]string{{"ltm/data-group/external", "/P/hosts", "/P/hosts_v2"}, {"ltm/pool", "/P/web", "/P/web"}} {
+		if err := refuseReplacement(allowed[0], allowed[1], allowed[2]); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

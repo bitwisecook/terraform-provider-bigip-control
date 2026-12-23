@@ -282,6 +282,17 @@ func (r *objectResource) remember(ctx context.Context, config tfsdk.Config, priv
 
 // deferPlan leaves the computed attributes unknown. Terraform plans the resource
 // again during apply, when it knows each input, and that plan has the preview.
+// refuseReplacement stops a replacement that can break traffic. An iRule that
+// uses an external data group still names it between the delete and the create,
+// and no device check has shown what happens then.
+func refuseReplacement(kind, before, after string) error {
+	if kind == "ltm/data-group/external" && before == after {
+		return fmt.Errorf("an external data group takes its file only at creation, and an iRule can still use %s. "+
+			"Give the group with the new file another name, set create_before_destroy, and let the iRule use the new name", before)
+	}
+	return nil
+}
+
 func deferPlan(ctx context.Context, summary, detail string, resp *resource.ModifyPlanResponse) {
 	resp.Diagnostics.AddWarning(summary, detail)
 	for _, name := range []string{"preview", "run_id", approvedPlan} {
@@ -317,6 +328,12 @@ func (r *objectResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	if previous.IsNull() && last.Name != "" {
 		// Terraform plans the second half of a replacement as a create, and
 		// deletes the earlier object with the private part of this plan.
+		if known {
+			if err := refuseReplacement(r.spec.Kind, last.Name, in.Name); err != nil {
+				resp.Diagnostics.AddError("Replace BIG-IP object", err.Error())
+				return
+			}
+		}
 		r.draftDelete(ctx, last.Name, last.Accept, resp)
 		if resp.Diagnostics.HasError() {
 			return
