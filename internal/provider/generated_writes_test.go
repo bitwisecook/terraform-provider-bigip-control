@@ -24,10 +24,10 @@ var refusedCreates = map[string]string{
 	"asm/policy":               "bigip.waf.create",  // Comes from a template or a document.
 	"pem/sfc/metadata-format":  "did not establish", // Only the GUI driver reads it.
 	"sys/app-service":          "bigip.rest.reply",  // Belongs to bigipcontrol_workload.
-	"zonerunner/options":       "bigip.zonerunner.driver",
-	"zonerunner/record":        "bigip.zonerunner.driver",
-	"zonerunner/view":          "bigip.zonerunner.driver",
-	"zonerunner/zone":          "bigip.zonerunner.driver",
+	"zonerunner/options":       "the source did not establish whether",
+	"zonerunner/record":        "the source did not establish whether",
+	"zonerunner/view":          "the source did not establish whether",
+	"zonerunner/zone":          "the source did not establish whether",
 }
 
 func TestEachGeneratedKindDraftsACreate(t *testing.T) {

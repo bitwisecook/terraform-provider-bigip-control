@@ -192,7 +192,7 @@ func TestOnboardingPreviewsNativeProvisioningAndDOWithoutEffects(t *testing.T) {
 		{input{Name: "community", Engine: "do", Environment: "FIXTURE_DO_COMMUNITY", Version: "v1"}, "device.DO.SnmpCommunity"},
 	} {
 		planned, changed, err := r.plan(ctx, example.input)
-		if !syntheticRecords {
+		if example.Engine == "do" && !syntheticRecords {
 			if err == nil || !strings.Contains(err.Error(), "bigip.qualify.capability") {
 				t.Fatalf("%s has no record, so the plan must refuse it: %v", example.Name, err)
 			}

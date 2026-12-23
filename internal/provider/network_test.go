@@ -6,17 +6,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/bitwisecook/bigip-control-rs/bindings/go/transport"
-	"github.com/hashicorp/terraform-plugin-framework/providerserver"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
-	tf "github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
-func TestTerraformPreviewsManagementListsWithoutSubmittingAnUnqualifiedChange(t *testing.T) {
+func TestThePlanShowsTheManagementLists(t *testing.T) {
 	const identity = "Sys::Version\nMain Package\n  Version  21.1.0.4\n  Build    0.0.3\n"
 	exchange := transport.ExchangeFunc(func(_ context.Context, req *transport.Request) (*transport.Response, error) {
 		if req.Method == "GET" && req.Target == "/mgmt/tm/sys/version" {
@@ -61,50 +57,11 @@ func TestTerraformPreviewsManagementListsWithoutSubmittingAnUnqualifiedChange(t 
 		report.NameServers == nil || len(report.NameServers) != 0 {
 		t.Fatalf("unexpected management settings %+v, error %v", report, err)
 	}
-	if syntheticRecords {
-		host := &layer{kind: "onboarding", client: opened}
-		clear := []string{}
-		review, changed, err := host.plan(ctx, input{Name: "edge-dns", Engine: "dns", Network: &networkInput{Search: &clear}})
-		if err != nil || !changed || !strings.Contains(review.Preview, "device.management.dns.search") ||
-			!strings.Contains(review.Preview, "old.example") {
-			t.Fatalf("management preview = %+v, changed = %v, error = %v", review, changed, err)
-		}
-		return
+	host := &layer{kind: "onboarding", client: opened}
+	clear := []string{}
+	review, changed, err := host.plan(ctx, input{Name: "edge-dns", Engine: "dns", Network: &networkInput{Search: &clear}})
+	if err != nil || !changed || !strings.Contains(review.Preview, "device.management.dns.search") ||
+		!strings.Contains(review.Preview, "old.example") {
+		t.Fatalf("management preview = %+v, changed = %v, error = %v", review, changed, err)
 	}
-
-	provider := fmt.Sprintf(`
-provider "bigipcontrol" {
-  endpoint = "fixture"
-  authority = "edge"
-  username = "test"
-  journal = %q
-}
-`, journal)
-	dns := provider + `
-resource "bigipcontrol_onboarding" "dns" {
-  name = "edge-dns"
-  engine = "dns"
-  search = []
-  accept_irreversible = true
-}
-`
-	ntp := provider + `
-resource "bigipcontrol_onboarding" "ntp" {
-  name = "edge-ntp"
-  engine = "ntp"
-  servers = ["192.0.2.2", "192.0.2.1"]
-  accept_irreversible = true
-}
-`
-	tf.UnitTest(t, tf.TestCase{
-		ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){
-			"bigipcontrol": providerserver.NewProtocol6WithError(&controller{
-				open: func(context.Context, configuration) (*client, error) { return opened, nil },
-			}),
-		},
-		Steps: []tf.TestStep{
-			{Config: dns, ExpectError: regexp.MustCompile("no capability record for configure-dns")},
-			{Config: ntp, ExpectError: regexp.MustCompile("no capability record for configure-ntp")},
-		},
-	})
 }

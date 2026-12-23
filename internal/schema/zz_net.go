@@ -77,9 +77,7 @@ func netTunnelsTunnel() schema.Schema {
 			},
 			"tm_partition": schema.StringAttribute{
 				Optional:    true,
-				Computed:    true,
 				Description: "tm-partition.",
-				Default:     stringdefault.StaticString("Common"),
 			},
 			"profile": schema.StringAttribute{
 				Optional:    true,

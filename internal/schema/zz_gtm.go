@@ -29,22 +29,6 @@ func gtmRule() schema.Schema {
 				Optional:    true,
 				Description: "Definition.",
 			},
-			"app_service": schema.StringAttribute{
-				Optional:    true,
-				Description: "app-service.",
-			},
-			"check": schema.StringAttribute{
-				Optional:    true,
-				Description: "check.",
-			},
-			"tm_partition": schema.StringAttribute{
-				Optional:    true,
-				Description: "tm-partition.",
-			},
-			"when": schema.StringAttribute{
-				Optional:    true,
-				Description: "when.",
-			},
 		},
 	}
 }

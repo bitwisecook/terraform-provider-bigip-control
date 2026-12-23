@@ -30,59 +30,23 @@ func cliScript() schema.Schema {
 				Optional:    true,
 				Description: "Definition.",
 			},
-			"app_service": schema.StringAttribute{
-				Optional:    true,
-				Description: "app-service.",
-			},
 			"description": schema.StringAttribute{
 				Optional:    true,
-				Description: "description.",
+				Description: "Description.",
 			},
 			"ignore_verification": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "ignore-verification.",
+				Description: "Signature is not checked.",
 				Default:     stringdefault.StaticString("false"),
-			},
-			"tm_partition": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "tm-partition.",
-				Default:     stringdefault.StaticString("Common"),
-			},
-			"proc": schema.StringAttribute{
-				Optional:    true,
-				Description: "proc.",
-			},
-			"public_cert": schema.StringAttribute{
-				Optional:    true,
-				Description: "public-cert.",
-			},
-			"script_checksum": schema.StringAttribute{
-				Optional:    true,
-				Description: "script-checksum.",
-			},
-			"script_signature": schema.StringAttribute{
-				Optional:    true,
-				Description: "script-signature.",
-			},
-			"signing_action": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "signing-action.",
-				Default:     stringdefault.StaticString("none"),
-			},
-			"signing_key": schema.StringAttribute{
-				Optional:    true,
-				Description: "signing-key.",
 			},
 			"total_signing_status": schema.StringAttribute{
 				Computed:    true,
-				Description: "total-signing-status.",
+				Description: "Signing status.",
 			},
 			"verification_status": schema.StringAttribute{
 				Computed:    true,
-				Description: "verification-status.",
+				Description: "Result of the signature check.",
 			},
 		},
 	}

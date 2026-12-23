@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -14,12 +13,9 @@ import (
 	"github.com/bitwisecook/bigip-control-rs/bindings/go/adaptor/native"
 	"github.com/bitwisecook/bigip-control-rs/bindings/go/secret"
 	"github.com/bitwisecook/bigip-control-rs/bindings/go/transport"
-	"github.com/hashicorp/terraform-plugin-framework/providerserver"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
-	tf "github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
-func TestTerraformIAppsLXLifecyclePreviewsAndRefusesUnqualifiedWrites(t *testing.T) {
+func TestThePlanShowsTheIAppsLXLifecycle(t *testing.T) {
 	const id = "9ec8ded9-3d05-4822-92df-ae6b104a1854"
 	const block = "/mgmt/shared/iapp/blocks/" + id
 	exchange := transport.ExchangeFunc(func(_ context.Context, req *transport.Request) (*transport.Response, error) {
@@ -48,7 +44,7 @@ func TestTerraformIAppsLXLifecyclePreviewsAndRefusesUnqualifiedWrites(t *testing
 	adaptor, err := native.Open(context.Background(), native.Drivers{"edge": {native.RestDriver{Connection: connection}}}, native.Providers{
 		Journal: journal,
 		Secrets: secret.SecretResolverFunc(func(context.Context, secret.SecretLookup) ([]byte, error) {
-			t.Error("unqualified creation resolved inputs")
+			t.Error("the plan resolved inputs")
 			return nil, fmt.Errorf("unexpected input resolution")
 		}),
 	})
@@ -57,100 +53,51 @@ func TestTerraformIAppsLXLifecyclePreviewsAndRefusesUnqualifiedWrites(t *testing
 	}
 	defer adaptor.Close()
 	opened := &client{adaptor: adaptor, authority: "edge", endpoint: "fixture", journal: journal, audit: "always"}
-	config := fmt.Sprintf(`
-provider "bigipcontrol" {
-  endpoint = "fixture"
-  authority = "edge"
-  username = "test"
-  journal = %q
-}
-resource "bigipcontrol_workload" "shop" {
-  name = "shop-lx"
-  engine = "iapps_lx"
-  owner = "payments"
-  accept_irreversible = true
-  iapps_lx = {
-    block_id = %q
-    action = "activate"
-  }
-}
-`, journal, id)
-	creation := strings.Replace(config, fmt.Sprintf(`block_id = %q
-    action = "activate"`, id), `action = "create"
-    creation = {
-      name = "new-workload"
-      template = "91f50c46-cbc2-45cc-a086-e9ef9383eb3e"
-      generation = 9
-      parameters_env = "SHOP_INPUTS"
-      parameters_version = "v1"
-    }`, 1)
-
-	update := strings.Replace(config, `action = "activate"`, `action = "update_inputs"
-    input_update = {
-      parameters_env = "SHOP_INPUTS"
-      parameters_version = "v2"
-    }`, 1)
-	if syntheticRecords {
-		host := &layer{kind: "workload", client: opened}
-		for _, action := range []string{"activate", "delete", "deactivate"} {
-			in := input{Name: "shop-lx", Engine: "iapps_lx", Owner: "payments", LX: &lxInput{BlockID: id, Action: action}}
-			review, changed, err := host.plan(context.Background(), in)
-			if err != nil || changed != (action != "deactivate") {
-				t.Fatalf("action %s: changed %v, error %v", action, changed, err)
-			}
-			if changed && (!strings.Contains(review.Preview, block) ||
-				strings.Contains(review.Preview+string(review.Stored), "fixture-protected-input")) {
-				t.Fatalf("action %s: unexpected preview %s", action, review.Preview)
-			}
+	host := &layer{kind: "workload", client: opened}
+	for _, action := range []string{"activate", "delete", "deactivate"} {
+		in := input{Name: "shop-lx", Engine: "iapps_lx", Owner: "payments", LX: &lxInput{BlockID: id, Action: action}}
+		review, changed, err := host.plan(context.Background(), in)
+		if err != nil || changed != (action != "deactivate") {
+			t.Fatalf("action %s: changed %v, error %v", action, changed, err)
 		}
-
-		fresh := input{Name: "shop-lx", Engine: "iapps_lx", Owner: "payments", LX: &lxInput{Action: "create", Creation: &iappInput{
-			Name: "new-workload", Template: "91f50c46-cbc2-45cc-a086-e9ef9383eb3e", Generation: 9,
-			Environment: "SHOP_INPUTS", Version: "v1",
-		}}}
-		review, changed, err := host.plan(context.Background(), fresh)
-		if err != nil || !changed || !strings.Contains(string(review.Stored), "SHOP_INPUTS") ||
-			!strings.Contains(review.Preview, "new-workload") {
-			t.Fatalf("unexpected LX creation preview %+v, change %v, error %v", review, changed, err)
+		if changed && (!strings.Contains(review.Preview, block) ||
+			strings.Contains(review.Preview+string(review.Stored), "fixture-protected-input")) {
+			t.Fatalf("action %s: unexpected preview %s", action, review.Preview)
 		}
-		otherOwner := fresh
-		otherOwner.Owner = "inventory"
-		if review.Request == host.immutableRequest(otherOwner) {
-			t.Fatal("LX creation requests for different owners must be distinct")
-		}
-
-		inputUpdate := input{Name: "shop-lx", Engine: "iapps_lx", Owner: "payments", LX: &lxInput{
-			BlockID: id, Action: "update_inputs", Update: &lxUpdateInput{Environment: "SHOP_INPUTS", Version: "v2"},
-		}}
-		review, changed, err = host.plan(context.Background(), inputUpdate)
-		if err != nil || !changed || !strings.Contains(string(review.Stored), "SHOP_INPUTS") ||
-			!strings.Contains(review.Preview, block) || strings.Contains(review.Preview, "fixture-protected-input") {
-			t.Fatalf("unexpected LX input update preview %+v, change %v, error %v", review, changed, err)
-		}
-		original := review.Request
-		inputUpdate.LX.BlockID = strings.ToUpper(id)
-		if original != host.immutableRequest(inputUpdate) {
-			t.Fatal("equivalent UUID spellings must use the same update request")
-		}
-		inputUpdate.LX.Update.Version = "v3"
-		if original == host.immutableRequest(inputUpdate) {
-			t.Fatal("new inputs version must have a distinct update request")
-		}
-		return
 	}
 
-	tf.UnitTest(t, tf.TestCase{
-		ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){
-			"bigipcontrol": providerserver.NewProtocol6WithError(&controller{
-				open: func(context.Context, configuration) (*client, error) { return opened, nil },
-			}),
-		},
-		Steps: []tf.TestStep{
-			{Config: config, ExpectError: regexp.MustCompile("no capability record")},
-			{Config: creation, ExpectError: regexp.MustCompile("no capability record")},
-			{Config: update, ExpectError: regexp.MustCompile("no capability record")},
-		},
-	})
+	fresh := input{Name: "shop-lx", Engine: "iapps_lx", Owner: "payments", LX: &lxInput{Action: "create", Creation: &iappInput{
+		Name: "new-workload", Template: "91f50c46-cbc2-45cc-a086-e9ef9383eb3e", Generation: 9,
+		Environment: "SHOP_INPUTS", Version: "v1",
+	}}}
+	review, changed, err := host.plan(context.Background(), fresh)
+	if err != nil || !changed || !strings.Contains(string(review.Stored), "SHOP_INPUTS") ||
+		!strings.Contains(review.Preview, "new-workload") {
+		t.Fatalf("unexpected LX creation preview %+v, change %v, error %v", review, changed, err)
+	}
+	otherOwner := fresh
+	otherOwner.Owner = "inventory"
+	if review.Request == host.immutableRequest(otherOwner) {
+		t.Fatal("LX creation requests for different owners must be distinct")
+	}
+
+	inputUpdate := input{Name: "shop-lx", Engine: "iapps_lx", Owner: "payments", LX: &lxInput{
+		BlockID: id, Action: "update_inputs", Update: &lxUpdateInput{Environment: "SHOP_INPUTS", Version: "v2"},
+	}}
+	review, changed, err = host.plan(context.Background(), inputUpdate)
+	if err != nil || !changed || !strings.Contains(string(review.Stored), "SHOP_INPUTS") ||
+		!strings.Contains(review.Preview, block) || strings.Contains(review.Preview, "fixture-protected-input") {
+		t.Fatalf("unexpected LX input update preview %+v, change %v, error %v", review, changed, err)
+	}
+	original := review.Request
+	inputUpdate.LX.BlockID = strings.ToUpper(id)
+	if original != host.immutableRequest(inputUpdate) {
+		t.Fatal("equivalent UUID spellings must use the same update request")
+	}
+	inputUpdate.LX.Update.Version = "v3"
+	if original == host.immutableRequest(inputUpdate) {
+		t.Fatal("new inputs version must have a distinct update request")
+	}
 }
 
 // Build the native library with BIGIP_PRIVATE_CATALOGUE set to the absolute

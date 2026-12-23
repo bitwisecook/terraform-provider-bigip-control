@@ -29,8 +29,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 )
 
 // asProvider makes the test binary a provider plugin. Then Terraform starts it
@@ -42,9 +40,7 @@ func TestMain(m *testing.M) {
 	if os.Getenv(asProvider) == "" {
 		os.Exit(m.Run())
 	}
-	err := providerserver.Serve(context.Background(), New,
-		providerserver.ServeOpts{Address: "registry.terraform.io/bitwisecook/bigip-control"})
-	if err != nil {
+	if err := Serve(context.Background()); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -60,8 +56,6 @@ type commandLine struct {
 	terraform string
 	env       []string
 	secrets   []string
-	// planRefused says that there is no saved plan to search.
-	planRefused bool
 }
 
 func newCommandLine(t *testing.T, device http.HandlerFunc, secrets map[string]string, resource string) *commandLine {
@@ -257,11 +251,7 @@ func (line *commandLine) searchFiles() {
 			line.t.Fatal(err)
 		}
 	}
-	want := 4
-	if line.planRefused {
-		want--
-	}
-	if files < want {
+	if files < 4 {
 		line.t.Fatalf("searched only %d files", files)
 	}
 }
@@ -340,7 +330,7 @@ var shellReplies = map[string]string{
 func TestNoProtectedParameterLeavesTheProviderProcess(t *testing.T) {
 	const parameter, management, token = "canary-parameter-3Hn", "canary-management-4Wp", "CANARYTOKEN8RB"
 	document := fmt.Sprintf(`{"variables":[{"name":"secret","value":%q}]}`, parameter)
-	var writes, logins atomic.Int32
+	var logins atomic.Int32
 	device := func(out http.ResponseWriter, request *http.Request) {
 		if request.Method == "POST" && request.URL.Path == "/mgmt/shared/authn/login" {
 			var login struct{ Username, Password string }
@@ -367,9 +357,6 @@ func TestNoProtectedParameterLeavesTheProviderProcess(t *testing.T) {
 					return
 				}
 			}
-		}
-		if request.Method != "GET" {
-			writes.Add(1)
 		}
 		switch request.URL.Path {
 		case "/mgmt/tm/sys/version":
@@ -399,16 +386,11 @@ resource "bigipcontrol_workload" "shop" {
   }
 }`)
 	line.secrets = append(line.secrets, parameter, token)
-	line.planRefused = !syntheticRecords
-	if syntheticRecords {
-		line.run(true, "plan", "-out=reviewed.tfplan")
-		line.run(true, "show", "-json", "reviewed.tfplan")
-		line.run(false, "apply", "reviewed.tfplan") // The device has no such template.
-	} else if output := line.run(false, "plan"); !strings.Contains(output, "no capability record") {
-		t.Fatalf("want a capability refusal, got\n%s", withoutTrace([]byte(output)))
-	}
+	line.run(true, "plan", "-out=reviewed.tfplan")
+	line.run(true, "show", "-json", "reviewed.tfplan")
+	line.run(false, "apply", "reviewed.tfplan") // The device has no such template.
 	line.searchFiles()
-	if !syntheticRecords && writes.Load() != 0 || logins.Load() == 0 {
-		t.Fatalf("writes = %d, logins with the management password = %d", writes.Load(), logins.Load())
+	if logins.Load() == 0 {
+		t.Fatal("the provider did not log in with the management password")
 	}
 }

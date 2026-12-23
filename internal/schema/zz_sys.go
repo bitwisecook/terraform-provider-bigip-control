@@ -5,11 +5,8 @@ package schema
 
 import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 // sysAppService is the schema of `sys/app-service`.
@@ -87,103 +84,6 @@ func sysFileSslCert() schema.Schema {
 			"system_path": schema.StringAttribute{
 				Computed:    true,
 				Description: "System path.",
-			},
-			"app_service": schema.StringAttribute{
-				Optional:    true,
-				Description: "app-service.",
-			},
-			"cert_validation_options": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "cert-validation-options.",
-				Default:     stringdefault.StaticString("0"),
-			},
-			"checksum": schema.StringAttribute{
-				Optional:    true,
-				Description: "checksum.",
-			},
-			"create_time": schema.StringAttribute{
-				Optional:    true,
-				Description: "create-time.",
-			},
-			"created_by": schema.StringAttribute{
-				Optional:    true,
-				Description: "created-by.",
-			},
-			"email": schema.StringAttribute{
-				Optional:    true,
-				Description: "email.",
-			},
-			"expiration_string": schema.StringAttribute{
-				Optional:    true,
-				Description: "expiration-string.",
-			},
-			"is_bundle": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "is-bundle.",
-				Default:     stringdefault.StaticString("false"),
-			},
-			"is_dynamic": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "is-dynamic.",
-				Default:     stringdefault.StaticString("false"),
-			},
-			"issuer_cert": schema.StringAttribute{
-				Optional:    true,
-				Description: "issuer-cert.",
-			},
-			"last_update_time": schema.StringAttribute{
-				Optional:    true,
-				Description: "last-update-time.",
-			},
-			"mode": schema.Int64Attribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "mode.",
-				Default:     int64default.StaticInt64(0),
-			},
-			"tm_partition": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "tm-partition.",
-				Default:     stringdefault.StaticString("Common"),
-			},
-			"revision": schema.Int64Attribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "revision.",
-				Default:     int64default.StaticInt64(0),
-			},
-			"serial_number": schema.StringAttribute{
-				Optional:    true,
-				Description: "serial-number.",
-			},
-			"size": schema.Int64Attribute{
-				Optional:    true,
-				Description: "size.",
-			},
-			"source_path": schema.StringAttribute{
-				Optional:    true,
-				Description: "source-path.",
-			},
-			"subject_alternative_name": schema.StringAttribute{
-				Optional:    true,
-				Description: "subject-alternative-name.",
-			},
-			"updated_by": schema.StringAttribute{
-				Optional:    true,
-				Description: "updated-by.",
-			},
-			"version": schema.Int64Attribute{
-				Optional:    true,
-				Description: "version.",
-			},
-			"cert_validators": schema.ListAttribute{
-				ElementType: types.StringType,
-				Optional:    true,
-				Description: "cert-validators.",
 			},
 			"bundle_certificates": schema.SetNestedAttribute{
 				Computed:    true,

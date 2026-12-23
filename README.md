@@ -34,6 +34,33 @@ also needs a signature of the checksum file.
 
 A debug library is more than 500 MiB. Use the release library in each package.
 
+## Writes that the library permits
+
+The library sends a write only if a check on a real device qualified it, for the
+same version and build. The records of this SDK revision are for BIG-IP 21.1.0.4
+build 0.0.3. Without a record the preview has the code `bigip.qualify.capability`,
+and nothing is sent. `terraform plan` fails then.
+
+With a record:
+
+- `bigipcontrol_onboarding`: `native` (modules), `dns`, `ntp` and `extension`
+- `bigipcontrol_workload`: `native` for the object kinds of the list, `iapp` and `iapps_lx`
+- LTM: nodes, pools and members, HTTP and TCP monitors, HTTP and SSL profiles,
+  virtual servers and their profiles, iRules, policies and cipher rules
+- DNS iRules, the entries of a DNS server, of an A pool and of an A wide IP, tunnels
+  and ZoneRunner objects
+- a change, but no create, of an access profile, an access policy or its items, and
+  of a WAF policy
+
+Without a record, so refused for now:
+
+- `bigipcontrol_onboarding`: `software` and `do`
+- the push of `bigipcontrol_config_sync` to a device group
+- a certificate entry and a passphrase of an SSL profile
+- a new firewall policy, external data groups and cipher groups
+
+`catalogue/capabilities.toml` of the SDK has the full list.
+
 ## Device onboarding and workloads
 
 The provider runs in the same process as the Go binding and its native library.
@@ -449,8 +476,7 @@ archive from before that change. The journal does not have the lost values. The 
 An entry that is new in the configuration is added to the object. An entry that leaves
 the configuration is deleted from the object, also if it existed before Terraform
 managed it. The preview names each entry that comes or goes. The library refuses this
-for a kind whose entries no device check has qualified. It permits the members of a
-pool.
+for a kind whose entries no device check has qualified.
 
 ### DNS objects
 

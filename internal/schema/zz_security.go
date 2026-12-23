@@ -6,7 +6,6 @@ package schema
 import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -27,24 +26,6 @@ func securityFirewallPolicy() schema.Schema {
 				Description:   "The full path of the object, such as /Common/web.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
-			"app_service": schema.StringAttribute{
-				Optional:    true,
-				Description: "app-service.",
-			},
-			"copy_from": schema.StringAttribute{
-				Optional:    true,
-				Description: "copy-from.",
-			},
-			"description": schema.StringAttribute{
-				Optional:    true,
-				Description: "description.",
-			},
-			"tm_partition": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "tm-partition.",
-				Default:     stringdefault.StaticString("Common"),
-			},
 		},
 		Blocks: map[string]schema.Block{
 			"rules": schema.SetNestedBlock{
@@ -59,66 +40,6 @@ func securityFirewallPolicy() schema.Schema {
 							ElementType: types.StringType,
 							Optional:    true,
 							Description: "Source address lists.",
-						},
-						"action": schema.StringAttribute{
-							Optional:    true,
-							Computed:    true,
-							Description: "action.",
-						},
-						"app_service": schema.StringAttribute{
-							Optional:    true,
-							Description: "app-service.",
-						},
-						"description": schema.StringAttribute{
-							Optional:    true,
-							Description: "description.",
-						},
-						"ip_protocol": schema.StringAttribute{
-							Optional:    true,
-							Description: "ip-protocol.",
-						},
-						"irule": schema.StringAttribute{
-							Optional:    true,
-							Description: "irule.",
-						},
-						"irule_sample_rate": schema.Int64Attribute{
-							Optional:    true,
-							Computed:    true,
-							Description: "irule-sample-rate.",
-						},
-						"log": schema.StringAttribute{
-							Optional:    true,
-							Computed:    true,
-							Description: "log.",
-						},
-						"place_after": schema.StringAttribute{
-							Optional:    true,
-							Description: "place-after.",
-						},
-						"place_before": schema.StringAttribute{
-							Optional:    true,
-							Description: "place-before.",
-						},
-						"rule_list": schema.StringAttribute{
-							Optional:    true,
-							Description: "rule-list.",
-						},
-						"schedule": schema.StringAttribute{
-							Optional:    true,
-							Description: "schedule.",
-						},
-						"service_policy": schema.StringAttribute{
-							Optional:    true,
-							Description: "service-policy.",
-						},
-						"status": schema.StringAttribute{
-							Optional:    true,
-							Computed:    true,
-							Description: "status.",
-						},
-						"virtual_server": schema.StringAttribute{
-							Optional:    true,
-							Description: "virtual-server.",
 						},
 					},
 				},

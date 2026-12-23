@@ -6,6 +6,7 @@ package schema
 import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
@@ -34,6 +35,16 @@ func ltmCipherGroup() schema.Schema {
 				Optional:    true,
 				Description: "Allow.",
 			},
+			"description": schema.StringAttribute{
+				Optional:    true,
+				Description: "Description.",
+			},
+			"ordering": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Order of the ciphers.",
+				Default:     stringdefault.StaticString("default"),
+			},
 			"require": schema.ListAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
@@ -43,26 +54,6 @@ func ltmCipherGroup() schema.Schema {
 				ElementType: types.StringType,
 				Optional:    true,
 				Description: "Exclude.",
-			},
-			"app_service": schema.StringAttribute{
-				Optional:    true,
-				Description: "app-service.",
-			},
-			"description": schema.StringAttribute{
-				Optional:    true,
-				Description: "description.",
-			},
-			"ordering": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "ordering.",
-				Default:     stringdefault.StaticString("default"),
-			},
-			"tm_partition": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "tm-partition.",
-				Default:     stringdefault.StaticString("Common"),
 			},
 		},
 	}
@@ -88,25 +79,15 @@ func ltmCipherRule() schema.Schema {
 				Optional:    true,
 				Description: "Cipher suites.",
 			},
+			"description": schema.StringAttribute{
+				Optional:    true,
+				Description: "Description.",
+			},
 			"dh_groups": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Key exchange groups.",
 				Default:     stringdefault.StaticString("DEFAULT"),
-			},
-			"app_service": schema.StringAttribute{
-				Optional:    true,
-				Description: "app-service.",
-			},
-			"description": schema.StringAttribute{
-				Optional:    true,
-				Description: "description.",
-			},
-			"tm_partition": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "tm-partition.",
-				Default:     stringdefault.StaticString("Common"),
 			},
 		},
 	}
@@ -132,24 +113,6 @@ func ltmDataGroupExternal() schema.Schema {
 				Optional:      true,
 				Description:   "File.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
-			},
-			"app_service": schema.StringAttribute{
-				Optional:    true,
-				Description: "app-service.",
-			},
-			"description": schema.StringAttribute{
-				Optional:    true,
-				Description: "description.",
-			},
-			"tm_partition": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "tm-partition.",
-				Default:     stringdefault.StaticString("Common"),
-			},
-			"type": schema.StringAttribute{
-				Optional:    true,
-				Description: "type.",
 			},
 		},
 	}
@@ -186,11 +149,29 @@ func ltmNode() schema.Schema {
 				Optional:    true,
 				Description: "Description.",
 			},
+			"rate_limit": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Connection rate limit.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"dynamic_ratio": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Dynamic ratio.",
+				Default:     int64default.StaticInt64(1),
+			},
 			"monitor": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Health monitors.",
 				Default:     stringdefault.StaticString("default"),
+			},
+			"delay_timeout": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Delay timeout.",
+				Default:     int64default.StaticInt64(0),
 			},
 			"ratio": schema.Int64Attribute{
 				Optional:    true,
@@ -198,47 +179,58 @@ func ltmNode() schema.Schema {
 				Description: "Ratio.",
 				Default:     int64default.StaticInt64(1),
 			},
-			"app_service": schema.StringAttribute{
-				Optional:    true,
-				Description: "app-service.",
-			},
-			"dynamic_ratio": schema.Int64Attribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "dynamic-ratio.",
-				Default:     int64default.StaticInt64(1),
-			},
-			"ephemeral": schema.StringAttribute{
-				Computed:    true,
-				Description: "ephemeral.",
-			},
 			"logging": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "logging.",
+				Description: "Log of monitor actions.",
 				Default:     stringdefault.StaticString("disabled"),
-			},
-			"tm_partition": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "tm-partition.",
-				Default:     stringdefault.StaticString("Common"),
-			},
-			"rate_limit": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "rate-limit.",
-				Default:     stringdefault.StaticString("0"),
 			},
 			"session": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "session.",
+				Description: "Session.",
 				Default:     stringdefault.StaticString("user-enabled"),
 			},
 			"state": schema.StringAttribute{
+				Computed:    true,
+				Description: "State.",
+			},
+			"ephemeral": schema.StringAttribute{
+				Computed:    true,
+				Description: "Made from a domain name.",
+			},
+			"fqdn": schema.StringAttribute{
+				Optional:      true,
+				Computed:      true,
+				Description:   "fqdn.",
+				Default:       stringdefault.StaticString("none"),
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"fqdn_address_family": schema.StringAttribute{
+				Optional:      true,
+				Computed:      true,
+				Description:   "fqdn-address-family.",
+				Default:       stringdefault.StaticString("ipv4"),
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"fqdn_autopopulate": schema.StringAttribute{
+				Optional:      true,
+				Computed:      true,
+				Description:   "fqdn-autopopulate.",
+				Default:       stringdefault.StaticString("disabled"),
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"fqdn_down_interval": schema.Int64Attribute{
 				Optional:    true,
-				Description: "state.",
+				Computed:    true,
+				Description: "fqdn-down-interval.",
+				Default:     int64default.StaticInt64(5),
+			},
+			"fqdn_interval": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "fqdn-interval.",
+				Default:     stringdefault.StaticString("3600"),
 			},
 		},
 	}
@@ -282,128 +274,107 @@ func ltmPool() schema.Schema {
 				Description: "Priority group activation.",
 				Default:     int64default.StaticInt64(0),
 			},
+			"allow_snat": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Allow SNAT.",
+				Default:     stringdefault.StaticString("yes"),
+			},
 			"monitor": schema.StringAttribute{
 				Optional:    true,
 				Description: "Health monitors.",
 			},
-			"allow_snat": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "allow-snat.",
-				Default:     stringdefault.StaticString("yes"),
-			},
-			"app_service": schema.StringAttribute{
-				Optional:    true,
-				Description: "app-service.",
-			},
 			"autoscale_group_id": schema.StringAttribute{
 				Optional:    true,
-				Description: "autoscale-group-id.",
+				Description: "Autoscale group ID.",
 			},
 			"gateway_failsafe_device": schema.StringAttribute{
 				Optional:    true,
-				Description: "gateway-failsafe-device.",
+				Description: "Gateway failsafe device.",
 			},
 			"ignore_persisted_weight": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "ignore-persisted-weight.",
+				Description: "Ignore persisted weight.",
 				Default:     stringdefault.StaticString("disabled"),
 			},
 			"ip_tos_to_client": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "ip-tos-to-client.",
-				Default:     stringdefault.StaticString("65535"),
+				Description: "IP ToS to client.",
+				Default:     stringdefault.StaticString("pass-through"),
 			},
 			"ip_tos_to_server": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "ip-tos-to-server.",
-				Default:     stringdefault.StaticString("65535"),
+				Description: "IP ToS to server.",
+				Default:     stringdefault.StaticString("pass-through"),
 			},
 			"link_qos_to_client": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "link-qos-to-client.",
-				Default:     stringdefault.StaticString("65535"),
+				Description: "Link QoS to client.",
+				Default:     stringdefault.StaticString("pass-through"),
 			},
 			"link_qos_to_server": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "link-qos-to-server.",
-				Default:     stringdefault.StaticString("65535"),
+				Description: "Link QoS to server.",
+				Default:     stringdefault.StaticString("pass-through"),
 			},
 			"min_up_members": schema.Int64Attribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "min-up-members.",
+				Description: "Minimum up members.",
 				Default:     int64default.StaticInt64(0),
 			},
 			"min_up_members_action": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "min-up-members-action.",
+				Description: "Minimum up members action.",
 				Default:     stringdefault.StaticString("failover"),
 			},
 			"min_up_members_checking": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "min-up-members-checking.",
+				Description: "Minimum up members checking.",
 				Default:     stringdefault.StaticString("disabled"),
-			},
-			"tm_partition": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "tm-partition.",
-				Default:     stringdefault.StaticString("Common"),
 			},
 			"queue_depth_limit": schema.Int64Attribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "queue-depth-limit.",
+				Description: "Queue depth limit.",
 				Default:     int64default.StaticInt64(0),
 			},
 			"queue_on_connection_limit": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "queue-on-connection-limit.",
+				Description: "Queue on connection limit.",
 				Default:     stringdefault.StaticString("disabled"),
 			},
 			"queue_time_limit": schema.Int64Attribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "queue-time-limit.",
+				Description: "Queue time limit.",
 				Default:     int64default.StaticInt64(0),
 			},
 			"reselect_tries": schema.Int64Attribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "reselect-tries.",
+				Description: "Reselect tries.",
 				Default:     int64default.StaticInt64(0),
 			},
 			"service_down_action": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "service-down-action.",
+				Description: "Service down action.",
 				Default:     stringdefault.StaticString("none"),
 			},
 			"slow_ramp_time": schema.Int64Attribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "slow-ramp-time.",
+				Description: "Slow ramp time.",
 				Default:     int64default.StaticInt64(10),
-			},
-			"traffic_acceleration_status": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "traffic-acceleration-status.",
-				Default:     stringdefault.StaticString("none"),
-			},
-			"profiles": schema.ListAttribute{
-				ElementType: types.StringType,
-				Optional:    true,
-				Description: "profiles.",
 			},
 		},
 		Blocks: map[string]schema.Block{
@@ -458,43 +429,6 @@ func ltmPool() schema.Schema {
 							Computed:    true,
 							Description: "Session.",
 						},
-						"app_service": schema.StringAttribute{
-							Optional:    true,
-							Description: "app-service.",
-						},
-						"dynamic_ratio": schema.Int64Attribute{
-							Optional:    true,
-							Computed:    true,
-							Description: "dynamic-ratio.",
-						},
-						"ephemeral": schema.StringAttribute{
-							Computed:    true,
-							Description: "ephemeral.",
-						},
-						"inherit_profile": schema.StringAttribute{
-							Optional:    true,
-							Computed:    true,
-							Description: "inherit-profile.",
-						},
-						"logging": schema.StringAttribute{
-							Optional:    true,
-							Computed:    true,
-							Description: "logging.",
-						},
-						"state": schema.StringAttribute{
-							Optional:    true,
-							Description: "state.",
-						},
-						"traffic_acceleration_status": schema.StringAttribute{
-							Optional:    true,
-							Computed:    true,
-							Description: "traffic-acceleration-status.",
-						},
-						"profiles": schema.ListAttribute{
-							ElementType: types.StringType,
-							Optional:    true,
-							Description: "profiles.",
-						},
 					},
 				},
 			},
@@ -542,303 +476,323 @@ func ltmProfileClientSsl() schema.Schema {
 				Optional:    true,
 				Description: "Ciphers.",
 			},
+			"allow_dynamic_record_sizing": schema.StringAttribute{
+				Optional:    true,
+				Description: "Dynamic record sizing.",
+			},
 			"options": schema.StringAttribute{
 				Optional:    true,
 				Description: "Options.",
 			},
-			"alert_timeout": schema.StringAttribute{
-				Optional:    true,
-				Description: "alert-timeout.",
-			},
-			"allow_dynamic_record_sizing": schema.StringAttribute{
-				Optional:    true,
-				Description: "allow-dynamic-record-sizing.",
-			},
 			"allow_expired_crl": schema.StringAttribute{
 				Optional:    true,
-				Description: "allow-expired-crl.",
+				Description: "Expired CRL allowed.",
 			},
 			"allow_non_ssl": schema.StringAttribute{
 				Optional:    true,
-				Description: "allow-non-ssl.",
-			},
-			"app_service": schema.StringAttribute{
-				Optional:    true,
-				Description: "app-service.",
+				Description: "Non-SSL connections.",
 			},
 			"authenticate": schema.StringAttribute{
 				Optional:    true,
-				Description: "authenticate.",
+				Description: "Frequency of client authentication.",
 			},
 			"authenticate_depth": schema.Int64Attribute{
 				Optional:    true,
-				Description: "authenticate-depth.",
+				Description: "Certificate chain depth.",
 			},
 			"bypass_on_client_cert_fail": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "bypass-on-client-cert-fail.",
+				Description: "Bypass on a client certificate failure.",
 				Default:     stringdefault.StaticString("disabled"),
 			},
 			"bypass_on_handshake_alert": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "bypass-on-handshake-alert.",
+				Description: "Bypass on a handshake alert.",
 				Default:     stringdefault.StaticString("disabled"),
+			},
+			"c3d_drop_unknown_ocsp_status": schema.StringAttribute{
+				Optional:    true,
+				Description: "Unknown OCSP status of a delegated certificate.",
 			},
 			"ca_file": schema.StringAttribute{
 				Optional:    true,
-				Description: "ca-file.",
+				Description: "Trusted certificate authorities.",
 			},
 			"cache_size": schema.Int64Attribute{
 				Optional:    true,
-				Description: "cache-size.",
+				Description: "Session cache size.",
 			},
 			"cache_timeout": schema.Int64Attribute{
 				Optional:    true,
-				Description: "cache-timeout.",
-			},
-			"cert_extension_includes": schema.StringAttribute{
-				Optional:    true,
-				Description: "cert-extension-includes.",
+				Description: "Session cache timeout.",
 			},
 			"cert_lifespan": schema.Int64Attribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "cert-lifespan.",
+				Description: "Lifespan of a made certificate.",
 				Default:     int64default.StaticInt64(30),
 			},
 			"cert_lookup_by_ipaddr_port": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "cert-lookup-by-ipaddr-port.",
+				Description: "Certificate lookup by address and port.",
 				Default:     stringdefault.StaticString("disabled"),
 			},
 			"client_cert_ca": schema.StringAttribute{
 				Optional:    true,
-				Description: "client-cert-ca.",
+				Description: "Advertised certificate authorities.",
 			},
-			"crl_file": schema.StringAttribute{
+			"data_0rtt": schema.StringAttribute{
 				Optional:    true,
-				Description: "crl-file.",
-			},
-			"description": schema.StringAttribute{
-				Optional:    true,
-				Description: "description.",
-			},
-			"destination_ip_blacklist": schema.StringAttribute{
-				Optional:    true,
-				Description: "destination-ip-blacklist.",
-			},
-			"destination_ip_whitelist": schema.StringAttribute{
-				Optional:    true,
-				Description: "destination-ip-whitelist.",
+				Description: "TLS 1.3 early data.",
 			},
 			"forward_proxy_bypass_default_action": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "forward-proxy-bypass-default-action.",
+				Description: "Default action of the forward proxy bypass.",
 				Default:     stringdefault.StaticString("intercept"),
 			},
 			"generic_alert": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "generic-alert.",
+				Description: "Generic alert.",
 				Default:     stringdefault.StaticString("enabled"),
 			},
 			"handshake_timeout": schema.StringAttribute{
 				Optional:    true,
-				Description: "handshake-timeout.",
+				Description: "Handshake timeout.",
 			},
-			"hostname_blacklist": schema.StringAttribute{
-				Optional:    true,
-				Description: "hostname-blacklist.",
-			},
-			"hostname_whitelist": schema.StringAttribute{
-				Optional:    true,
-				Description: "hostname-whitelist.",
+			"inherit_ca_certkeychain": schema.StringAttribute{
+				Computed:    true,
+				Description: "CA key chain comes from the parent.",
 			},
 			"inherit_certkeychain": schema.StringAttribute{
-				Optional:    true,
 				Computed:    true,
-				Description: "inherit-certkeychain.",
-				Default:     stringdefault.StaticString("false"),
+				Description: "Key chain comes from the parent.",
+			},
+			"log_publisher": schema.StringAttribute{
+				Optional:    true,
+				Description: "Log publisher.",
+			},
+			"log_ssl_c3d_events": schema.StringAttribute{
+				Optional:    true,
+				Description: "Log level of delegation events.",
+			},
+			"log_ssl_client_authentication_events": schema.StringAttribute{
+				Optional:    true,
+				Description: "Log level of client authentication events.",
+			},
+			"log_ssl_forward_proxy_events": schema.StringAttribute{
+				Optional:    true,
+				Description: "Log level of forward proxy events.",
+			},
+			"log_ssl_handshake_events": schema.StringAttribute{
+				Optional:    true,
+				Description: "Log level of handshake events.",
 			},
 			"max_active_handshakes": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "max-active-handshakes.",
+				Description: "Maximum active handshakes.",
 				Default:     stringdefault.StaticString("0"),
 			},
 			"max_aggregate_renegotiation_per_minute": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "max-aggregate-renegotiation-per-minute.",
+				Description: "Maximum renegotiations of the profile each minute.",
 				Default:     stringdefault.StaticString("0"),
 			},
 			"max_renegotiations_per_minute": schema.Int64Attribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "max-renegotiations-per-minute.",
+				Description: "Maximum renegotiations of a connection each minute.",
 				Default:     int64default.StaticInt64(5),
 			},
 			"maximum_record_size": schema.Int64Attribute{
 				Optional:    true,
-				Description: "maximum-record-size.",
+				Description: "Maximum record size.",
 			},
 			"mod_ssl_methods": schema.StringAttribute{
 				Optional:    true,
-				Description: "mod-ssl-methods.",
+				Description: "ModSSL methods.",
 			},
 			"mode": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "mode.",
+				Description: "State.",
 				Default:     stringdefault.StaticString("disabled"),
 			},
 			"notify_cert_status_to_virtual_server": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "notify-cert-status-to-virtual-server.",
+				Description: "Certificate status goes to the virtual server.",
 				Default:     stringdefault.StaticString("disabled"),
 			},
 			"ocsp_stapling": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "ocsp-stapling.",
+				Description: "OCSP stapling.",
 				Default:     stringdefault.StaticString("disabled"),
-			},
-			"tm_partition": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "tm-partition.",
-				Default:     stringdefault.StaticString("Common"),
 			},
 			"peer_cert_mode": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "peer-cert-mode.",
+				Description: "Client certificate.",
 				Default:     stringdefault.StaticString("ignore"),
 			},
 			"peer_no_renegotiate_timeout": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "peer-no-renegotiate-timeout.",
+				Description: "Timeout when the peer does not renegotiate.",
 				Default:     stringdefault.StaticString("10"),
-			},
-			"proxy_ca_cert": schema.StringAttribute{
-				Optional:    true,
-				Description: "proxy-ca-cert.",
-			},
-			"proxy_ca_key": schema.StringAttribute{
-				Optional:    true,
-				Description: "proxy-ca-key.",
 			},
 			"proxy_ssl": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "proxy-ssl.",
+				Description: "Proxy SSL.",
 				Default:     stringdefault.StaticString("disabled"),
 			},
 			"proxy_ssl_passthrough": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "proxy-ssl-passthrough.",
+				Description: "Proxy SSL passthrough.",
 				Default:     stringdefault.StaticString("disabled"),
 			},
 			"renegotiate_max_record_delay": schema.StringAttribute{
 				Optional:    true,
-				Description: "renegotiate-max-record-delay.",
+				Description: "Maximum record delay of a renegotiation.",
 			},
 			"renegotiate_period": schema.StringAttribute{
 				Optional:    true,
-				Description: "renegotiate-period.",
+				Description: "Renegotiation period.",
 			},
 			"renegotiate_size": schema.StringAttribute{
 				Optional:    true,
-				Description: "renegotiate-size.",
+				Description: "Renegotiation size in megabytes.",
 			},
 			"renegotiation": schema.StringAttribute{
 				Optional:    true,
-				Description: "renegotiation.",
+				Description: "Renegotiation.",
 			},
 			"retain_certificate": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "retain-certificate.",
+				Description: "Client certificate stays in the session.",
 				Default:     stringdefault.StaticString("true"),
 			},
 			"secure_renegotiation": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "secure-renegotiation.",
+				Description: "Secure renegotiation.",
 				Default:     stringdefault.StaticString("request"),
 			},
 			"server_name": schema.StringAttribute{
 				Optional:    true,
-				Description: "server-name.",
+				Description: "Server name.",
 			},
 			"session_mirroring": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "session-mirroring.",
+				Description: "Session mirroring.",
 				Default:     stringdefault.StaticString("disabled"),
 			},
 			"session_ticket": schema.StringAttribute{
 				Optional:    true,
-				Description: "session-ticket.",
+				Description: "Session ticket.",
 			},
 			"session_ticket_timeout": schema.Int64Attribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "session-ticket-timeout.",
+				Description: "Session ticket timeout.",
 				Default:     int64default.StaticInt64(0),
 			},
 			"sni_default": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "sni-default.",
+				Description: "Default profile for SNI.",
 				Default:     stringdefault.StaticString("false"),
 			},
 			"sni_require": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "sni-require.",
+				Description: "SNI is required.",
 				Default:     stringdefault.StaticString("false"),
 			},
-			"source_ip_blacklist": schema.StringAttribute{
+			"ssl_c3d": schema.StringAttribute{
 				Optional:    true,
-				Description: "source-ip-blacklist.",
-			},
-			"source_ip_whitelist": schema.StringAttribute{
-				Optional:    true,
-				Description: "source-ip-whitelist.",
+				Description: "Client certificate constrained delegation.",
 			},
 			"ssl_forward_proxy": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "ssl-forward-proxy.",
+				Description: "Forward proxy.",
 				Default:     stringdefault.StaticString("disabled"),
 			},
 			"ssl_forward_proxy_bypass": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "ssl-forward-proxy-bypass.",
+				Description: "Forward proxy bypass.",
 				Default:     stringdefault.StaticString("disabled"),
+			},
+			"ssl_forward_proxy_verified_handshake": schema.StringAttribute{
+				Optional:    true,
+				Description: "Verified handshake of the forward proxy.",
 			},
 			"ssl_sign_hash": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "ssl-sign-hash.",
+				Description: "Signature hash.",
 				Default:     stringdefault.StaticString("any"),
 			},
 			"strict_resume": schema.StringAttribute{
 				Optional:    true,
-				Description: "strict-resume.",
+				Description: "Strict resume.",
 			},
 			"unclean_shutdown": schema.StringAttribute{
 				Optional:    true,
-				Description: "unclean-shutdown.",
+				Description: "Unclean shutdown.",
+			},
+			"alert_timeout": schema.StringAttribute{
+				Optional:    true,
+				Description: "alert-timeout.",
+			},
+			"description": schema.StringAttribute{
+				Optional:    true,
+				Description: "description.",
+			},
+		},
+		Blocks: map[string]schema.Block{
+			"cert_key_chain": schema.SetNestedBlock{
+				Description: "cert-key-chain.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"cert": schema.StringAttribute{
+							Optional:    true,
+							Description: "cert.",
+						},
+						"key": schema.StringAttribute{
+							Optional:    true,
+							Description: "key.",
+						},
+						"chain": schema.StringAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "chain.",
+						},
+						"usage": schema.StringAttribute{
+							Optional:      true,
+							Computed:      true,
+							Description:   "usage.",
+							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+						},
+					},
+				},
 			},
 		},
 	}
@@ -892,199 +846,9 @@ func ltmProfileServerSsl() schema.Schema {
 				Optional:    true,
 				Description: "alert-timeout.",
 			},
-			"allow_expired_crl": schema.StringAttribute{
-				Optional:    true,
-				Description: "allow-expired-crl.",
-			},
-			"app_service": schema.StringAttribute{
-				Optional:    true,
-				Description: "app-service.",
-			},
-			"authenticate": schema.StringAttribute{
-				Optional:    true,
-				Description: "authenticate.",
-			},
-			"authenticate_depth": schema.Int64Attribute{
-				Optional:    true,
-				Description: "authenticate-depth.",
-			},
-			"authenticate_name": schema.StringAttribute{
-				Optional:    true,
-				Description: "authenticate-name.",
-			},
-			"bypass_on_client_cert_fail": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "bypass-on-client-cert-fail.",
-				Default:     stringdefault.StaticString("disabled"),
-			},
-			"bypass_on_handshake_alert": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "bypass-on-handshake-alert.",
-				Default:     stringdefault.StaticString("disabled"),
-			},
-			"ca_file": schema.StringAttribute{
-				Optional:    true,
-				Description: "ca-file.",
-			},
-			"cache_size": schema.Int64Attribute{
-				Optional:    true,
-				Description: "cache-size.",
-			},
-			"cache_timeout": schema.Int64Attribute{
-				Optional:    true,
-				Description: "cache-timeout.",
-			},
-			"crl_file": schema.StringAttribute{
-				Optional:    true,
-				Description: "crl-file.",
-			},
 			"description": schema.StringAttribute{
 				Optional:    true,
 				Description: "description.",
-			},
-			"expire_cert_response_control": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "expire-cert-response-control.",
-				Default:     stringdefault.StaticString("drop"),
-			},
-			"generic_alert": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "generic-alert.",
-				Default:     stringdefault.StaticString("enabled"),
-			},
-			"handshake_timeout": schema.StringAttribute{
-				Optional:    true,
-				Description: "handshake-timeout.",
-			},
-			"max_active_handshakes": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "max-active-handshakes.",
-				Default:     stringdefault.StaticString("0"),
-			},
-			"mod_ssl_methods": schema.StringAttribute{
-				Optional:    true,
-				Description: "mod-ssl-methods.",
-			},
-			"mode": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "mode.",
-				Default:     stringdefault.StaticString("disabled"),
-			},
-			"ocsp": schema.StringAttribute{
-				Optional:    true,
-				Description: "ocsp.",
-			},
-			"tm_partition": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "tm-partition.",
-				Default:     stringdefault.StaticString("Common"),
-			},
-			"peer_cert_mode": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "peer-cert-mode.",
-				Default:     stringdefault.StaticString("ignore"),
-			},
-			"proxy_ssl": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "proxy-ssl.",
-				Default:     stringdefault.StaticString("disabled"),
-			},
-			"proxy_ssl_passthrough": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "proxy-ssl-passthrough.",
-				Default:     stringdefault.StaticString("disabled"),
-			},
-			"renegotiate_period": schema.StringAttribute{
-				Optional:    true,
-				Description: "renegotiate-period.",
-			},
-			"renegotiate_size": schema.StringAttribute{
-				Optional:    true,
-				Description: "renegotiate-size.",
-			},
-			"renegotiation": schema.StringAttribute{
-				Optional:    true,
-				Description: "renegotiation.",
-			},
-			"retain_certificate": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "retain-certificate.",
-				Default:     stringdefault.StaticString("true"),
-			},
-			"secure_renegotiation": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "secure-renegotiation.",
-				Default:     stringdefault.StaticString("request"),
-			},
-			"server_name": schema.StringAttribute{
-				Optional:    true,
-				Description: "server-name.",
-			},
-			"session_mirroring": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "session-mirroring.",
-				Default:     stringdefault.StaticString("disabled"),
-			},
-			"session_ticket": schema.StringAttribute{
-				Optional:    true,
-				Description: "session-ticket.",
-			},
-			"sni_default": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "sni-default.",
-				Default:     stringdefault.StaticString("false"),
-			},
-			"sni_require": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "sni-require.",
-				Default:     stringdefault.StaticString("false"),
-			},
-			"ssl_forward_proxy": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "ssl-forward-proxy.",
-				Default:     stringdefault.StaticString("disabled"),
-			},
-			"ssl_forward_proxy_bypass": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "ssl-forward-proxy-bypass.",
-				Default:     stringdefault.StaticString("disabled"),
-			},
-			"ssl_sign_hash": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "ssl-sign-hash.",
-				Default:     stringdefault.StaticString("any"),
-			},
-			"strict_resume": schema.StringAttribute{
-				Optional:    true,
-				Description: "strict-resume.",
-			},
-			"unclean_shutdown": schema.StringAttribute{
-				Optional:    true,
-				Description: "unclean-shutdown.",
-			},
-			"untrusted_cert_response_control": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "untrusted-cert-response-control.",
-				Default:     stringdefault.StaticString("drop"),
 			},
 		},
 	}
@@ -1110,55 +874,11 @@ func ltmRule() schema.Schema {
 				Optional:    true,
 				Description: "Definition.",
 			},
-			"action": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "action.",
-				Default:     stringdefault.StaticString("none"),
-			},
-			"app_service": schema.StringAttribute{
-				Optional:    true,
-				Description: "app-service.",
-			},
-			"definition_checksum": schema.StringAttribute{
-				Optional:    true,
-				Description: "definition-checksum.",
-			},
-			"definition_signature": schema.StringAttribute{
-				Optional:    true,
-				Description: "definition-signature.",
-			},
-			"hidden": schema.BoolAttribute{
-				Optional:    true,
-				Description: "hidden.",
-			},
 			"ignore_verification": schema.StringAttribute{
 				Optional:    true,
-				Description: "ignore-verification.",
-			},
-			"nodelete": schema.BoolAttribute{
-				Optional:    true,
-				Description: "nodelete.",
-			},
-			"nowrite": schema.BoolAttribute{
-				Optional:    true,
-				Description: "nowrite.",
-			},
-			"tm_partition": schema.StringAttribute{
-				Optional:    true,
-				Description: "tm-partition.",
-			},
-			"plugin": schema.StringAttribute{
-				Optional:    true,
-				Description: "plugin.",
-			},
-			"public_cert": schema.StringAttribute{
-				Optional:    true,
-				Description: "public-cert.",
-			},
-			"signing_key": schema.StringAttribute{
-				Optional:    true,
-				Description: "signing-key.",
+				Computed:    true,
+				Description: "Signature is not checked.",
+				Default:     stringdefault.StaticString("false"),
 			},
 		},
 	}
@@ -1190,9 +910,21 @@ func ltmVirtual() schema.Schema {
 				Optional:    true,
 				Description: "Description. Operator-supplied description.",
 			},
+			"auto_lasthop": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Auto last hop. Controls automatic last-hop selection for return traffic.",
+				Default:     stringdefault.StaticString("default"),
+			},
 			"destination": schema.StringAttribute{
 				Optional:    true,
 				Description: "Destination. Listener address and service port. A BIG-IP address can include a route-domain suffix.",
+			},
+			"cmp_enabled": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "CMP enabled. Controls Clustered Multiprocessing acceleration on supported platforms.",
+				Default:     stringdefault.StaticString("yes"),
 			},
 			"ip_protocol": schema.StringAttribute{
 				Optional:    true,
@@ -1200,11 +932,15 @@ func ltmVirtual() schema.Schema {
 				Description: "Protocol. IP protocol matched by the listener, such as TCP or UDP.",
 				Default:     stringdefault.StaticString("any"),
 			},
-			"source": schema.StringAttribute{
+			"connection_limit": schema.Int64Attribute{
 				Optional:    true,
 				Computed:    true,
+				Description: "Connection limit. Maximum concurrent connections handled by this listener.",
+				Default:     int64default.StaticInt64(0),
+			},
+			"source": schema.StringAttribute{
+				Optional:    true,
 				Description: "Source address. Source address or network allowed to match this virtual.",
-				Default:     stringdefault.StaticString("0.0.0.0/0"),
 			},
 			"enabled": schema.BoolAttribute{
 				Optional:    true,
@@ -1212,25 +948,53 @@ func ltmVirtual() schema.Schema {
 				Description: "State. Allows this listener to accept new connections.",
 				Default:     booldefault.StaticBool(true),
 			},
+			"eviction_protected": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Eviction protected.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
 			"default_pool": schema.StringAttribute{
 				Optional:    true,
 				Description: "Default pool. Default LTM pool that receives traffic unless policy or an iRule directs it elsewhere.",
+			},
+			"fallback_persistence": schema.StringAttribute{
+				Optional:    true,
+				Description: "Fallback persistence profile. Persistence profile used when the default persistence profile is unavailable.",
+			},
+			"flow_eviction_policy": schema.StringAttribute{
+				Optional:    true,
+				Description: "Flow eviction policy. Policy for evicting flows as connection usage approaches its limit.",
 			},
 			"rules": schema.ListAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
 				Description: "iRules.",
 			},
+			"fw_enforced_policy": schema.StringAttribute{
+				Optional:    true,
+				Description: "Enforced firewall policy. Firewall policy actively applied to traffic.",
+			},
 			"vlans": schema.ListAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
 				Description: "VLANs and tunnels.",
+			},
+			"fw_staged_policy": schema.StringAttribute{
+				Optional:    true,
+				Description: "Staged firewall policy. Firewall policy evaluated in staged mode.",
 			},
 			"vlans_enabled": schema.BoolAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "VLAN list is an allow list. Interprets the selected VLAN list as an allow list for this virtual.",
 				Default:     booldefault.StaticBool(false),
+			},
+			"gtm_score": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "GTM score. Score available to BIG-IP DNS load-balancing decisions.",
+				Default:     int64default.StaticInt64(0),
 			},
 			"traffic_matching_criteria": schema.StringAttribute{
 				Optional:    true,
@@ -1242,157 +1006,126 @@ func ltmVirtual() schema.Schema {
 				Description: "ACME HTTP-01 challenge.",
 				Default:     stringdefault.StaticString("disabled"),
 			},
-			"app_service": schema.StringAttribute{
-				Optional:    true,
-				Description: "app-service. Application service that owns the object.",
-			},
-			"auto_lasthop": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "auto-lasthop. Controls automatic last-hop selection for return traffic.",
-				Default:     stringdefault.StaticString("default"),
-			},
-			"bwc_policy": schema.StringAttribute{
-				Optional:    true,
-				Description: "bwc-policy. Bandwidth controller policy for inbound traffic.",
-			},
-			"cmp_enabled": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "cmp-enabled. Controls Clustered Multiprocessing acceleration on supported platforms.",
-				Default:     stringdefault.StaticString("yes"),
-			},
-			"connection_limit": schema.Int64Attribute{
-				Optional:    true,
-				Description: "connection-limit. Maximum concurrent connections handled by this listener.",
-			},
-			"dhcp_relay": schema.BoolAttribute{
-				Optional:    true,
-				Description: "dhcp-relay. Relays DHCP requests to members of the selected pool.",
-			},
-			"disabled": schema.BoolAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "disabled. Stops accepting new connections while allowing existing connections to finish.",
-				Default:     booldefault.StaticBool(true),
-			},
-			"fallback_persistence": schema.StringAttribute{
-				Optional:    true,
-				Description: "fallback-persistence. Persistence profile used when the default persistence profile is unavailable.",
-			},
-			"null": schema.StringAttribute{
-				Computed:    true,
-				Description: "null. The vendor table lists this label without defining a corresponding selector or behaviour.",
-			},
-			"flow_eviction_policy": schema.StringAttribute{
-				Optional:    true,
-				Description: "flow-eviction-policy. Policy for evicting flows as connection usage approaches its limit.",
-			},
-			"fw_enforced_policy": schema.StringAttribute{
-				Optional:    true,
-				Description: "fw-enforced-policy. Firewall policy actively applied to traffic.",
-			},
-			"fw_staged_policy": schema.StringAttribute{
-				Optional:    true,
-				Description: "fw-staged-policy. Firewall policy evaluated in staged mode.",
-			},
-			"gtm_score": schema.Int64Attribute{
-				Optional:    true,
-				Description: "gtm-score. Score available to BIG-IP DNS load-balancing decisions.",
-			},
-			"internal": schema.BoolAttribute{
-				Optional:    true,
-				Description: "internal. Identifies a virtual used internally by another virtual, such as for content adaptation.",
-			},
-			"ip_forward": schema.BoolAttribute{
-				Optional:    true,
-				Description: "ip-forward. Forwards packets to the original destination without selecting a pool member.",
-			},
-			"ip_intelligence_policy": schema.StringAttribute{
-				Optional:    true,
-				Description: "ip-intelligence-policy. Attached IP Intelligence policy.",
-			},
-			"l2_forward": schema.BoolAttribute{
-				Optional:    true,
-				Description: "l2-forward. Enables Layer 2 forwarding for the applicable VLAN.",
-			},
 			"last_hop_pool": schema.StringAttribute{
 				Optional:    true,
-				Description: "last-hop-pool. Pool of last-hop routers used for reply traffic.",
+				Description: "Last hop pool. Pool of last-hop routers used for reply traffic.",
 			},
 			"mask": schema.StringAttribute{
 				Optional:    true,
-				Computed:    true,
-				Description: "mask. Address mask for matching a network virtual destination.",
-				Default:     stringdefault.StaticString("ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"),
+				Description: "Mask. Address mask for matching a network virtual destination.",
 			},
 			"mirror": schema.StringAttribute{
 				Optional:    true,
-				Description: "mirror. Controls connection state mirroring to the standby member.",
-			},
-			"mobile_app_tunnel": schema.StringAttribute{
-				Optional:    true,
 				Computed:    true,
-				Description: "mobile-app-tunnel. Deprecated since version 13.1.",
+				Description: "Connection mirroring. Controls connection state mirroring to the standby member.",
 				Default:     stringdefault.StaticString("disabled"),
 			},
 			"nat64": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "nat64. Controls translation between IPv6 and IPv4 on the virtual.",
+				Description: "NAT64. Controls translation between IPv6 and IPv4 on the virtual.",
 				Default:     stringdefault.StaticString("disabled"),
-			},
-			"tm_partition": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "tm-partition. Administrative partition indicated by this property.",
-				Default:     stringdefault.StaticString("Common"),
 			},
 			"per_flow_request_access_policy": schema.StringAttribute{
 				Optional:    true,
-				Description: "per-flow-request-access-policy. Per-flow request access policy reference.",
+				Description: "Per flow request access policy. Per-flow request access policy reference.",
 			},
 			"rate_class": schema.StringAttribute{
 				Optional:    true,
-				Description: "rate-class. Name of the configured traffic rate class.",
+				Description: "Rate class. Name of the configured traffic rate class.",
 			},
 			"rate_limit": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "rate-limit. Maximum accepted connection rate per second.",
-				Default:     stringdefault.StaticString("0"),
+				Description: "Connection rate limit. Maximum accepted connection rate per second.",
+				Default:     stringdefault.StaticString("disabled"),
 			},
 			"rate_limit_dst_mask": schema.Int64Attribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "rate-limit-dst-mask. Destination prefix length used for address-based rate-limit buckets. The value 0 means the full address.",
+				Description: "Rate limit destination mask. Destination prefix length used for address-based rate-limit buckets. The value 0 means the full address.",
 				Default:     int64default.StaticInt64(0),
 			},
 			"rate_limit_mode": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "rate-limit-mode. Selects whether rate limits are grouped by virtual, source address, destination address, or a combination.",
+				Description: "Rate limit mode. Selects whether rate limits are grouped by virtual, source address, destination address, or a combination.",
 				Default:     stringdefault.StaticString("object"),
 			},
 			"rate_limit_src_mask": schema.Int64Attribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "rate-limit-src-mask. Source prefix length used for address-based rate-limit buckets. The value 0 means the full address.",
+				Description: "Rate limit source mask. Source prefix length used for address-based rate-limit buckets. The value 0 means the full address.",
 				Default:     int64default.StaticInt64(0),
 			},
-			"reject": schema.BoolAttribute{
+			"serverssl_use_sni": schema.StringAttribute{
 				Optional:    true,
-				Description: "reject. Rejects traffic addressed to this virtual.",
+				Computed:    true,
+				Description: "Server SSL uses SNI.",
+				Default:     stringdefault.StaticString("disabled"),
 			},
 			"service_down_immediate_action": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "service-down-immediate-action. Action on a new client SYN while the virtual is unavailable.",
+				Description: "Service down immediate action. Action on a new client SYN while the virtual is unavailable.",
 				Default:     stringdefault.StaticString("none"),
 			},
 			"service_policy": schema.StringAttribute{
 				Optional:    true,
-				Description: "service-policy. Attached service policy name.",
+				Description: "Service policy. Attached service policy name.",
+			},
+			"source_port": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Source port. Controls whether source ports are preserved or translated.",
+				Default:     stringdefault.StaticString("preserve"),
+			},
+			"translate_address": schema.StringAttribute{
+				Optional:    true,
+				Description: "Translate address. Controls destination address translation to a pool member.",
+			},
+			"translate_port": schema.StringAttribute{
+				Optional:    true,
+				Description: "Translate port. Controls destination port translation to a pool member.",
+			},
+			"transparent_nexthop": schema.StringAttribute{
+				Optional:    true,
+				Description: "Transparent next hop. Egress interface for the traffic. It preserves the Layer 2 address, and thus disables Layer 3 address translation.",
+			},
+			"dhcp_relay": schema.BoolAttribute{
+				Optional:      true,
+				Computed:      true,
+				Description:   "DHCP relay. Relays DHCP requests to members of the selected pool.",
+				Default:       booldefault.StaticBool(false),
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()},
+			},
+			"internal": schema.BoolAttribute{
+				Optional:      true,
+				Computed:      true,
+				Description:   "Internal. Identifies a virtual used internally by another virtual, such as for content adaptation.",
+				Default:       booldefault.StaticBool(false),
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()},
+			},
+			"ip_forward": schema.BoolAttribute{
+				Optional:      true,
+				Computed:      true,
+				Description:   "IP forwarding. Forwards packets to the original destination without selecting a pool member.",
+				Default:       booldefault.StaticBool(false),
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()},
+			},
+			"l2_forward": schema.BoolAttribute{
+				Optional:      true,
+				Computed:      true,
+				Description:   "Layer 2 forwarding. Enables Layer 2 forwarding for the applicable VLAN.",
+				Default:       booldefault.StaticBool(false),
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()},
+			},
+			"reject": schema.BoolAttribute{
+				Optional:      true,
+				Computed:      true,
+				Description:   "Reject. Rejects traffic addressed to this virtual.",
+				Default:       booldefault.StaticBool(false),
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()},
 			},
 			"snat": schema.StringAttribute{
 				Optional:    true,
@@ -1402,106 +1135,23 @@ func ltmVirtual() schema.Schema {
 				Optional:    true,
 				Description: "snatpool. Legacy SNAT pool name. See the source address translation group.",
 			},
-			"source_port": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "source-port. Controls whether source ports are preserved or translated.",
-				Default:     stringdefault.StaticString("preserve"),
-			},
-			"stateless": schema.BoolAttribute{
-				Optional:    true,
-				Description: "stateless. Distributes packets without retaining connection state.",
-			},
-			"syn_cookie_status": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "syn-cookie-status. TMM-reported SYN cookie status.",
-				Default:     stringdefault.StaticString("not-activated"),
-			},
-			"throughput_capacity": schema.Int64Attribute{
-				Optional:    true,
-				Description: "throughput-capacity. Virtual-server throughput capacity, expressed in Mbps.",
-			},
-			"traffic_acceleration_status": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "traffic-acceleration-status. Shows whether the virtual uses a traffic acceleration profile. The system sets this value.",
-				Default:     stringdefault.StaticString("none"),
-			},
-			"translate_address": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "translate-address. Controls destination address translation to a pool member.",
-				Default:     stringdefault.StaticString("enabled"),
-			},
-			"translate_port": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "translate-port. Controls destination port translation to a pool member.",
-				Default:     stringdefault.StaticString("enabled"),
-			},
-			"transparent_nexthop": schema.StringAttribute{
-				Optional:    true,
-				Description: "transparent-nexthop. Egress interface for the traffic. It preserves the Layer 2 address, and thus disables Layer 3 address translation.",
-			},
-			"urldb_feed_policy": schema.StringAttribute{
-				Optional:    true,
-				Description: "urldb-feed-policy. Legacy attached URL database feed policy.",
-			},
-			"vlans_disabled": schema.BoolAttribute{
-				Optional:    true,
-				Description: "vlans-disabled. Interprets the selected VLAN list as a deny list for this virtual.",
-			},
-			"vs_index": schema.Int64Attribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "vs-index. Unique index that the system gives to the virtual.",
-				Default:     int64default.StaticInt64(0),
-			},
-			"fw_active": schema.StringAttribute{
-				Computed:    true,
-				Description: "fw-active.",
-			},
-			"fw_enforced_policy_rules": schema.StringAttribute{
-				Optional:    true,
-				Description: "fw-enforced-policy-rules.",
-			},
-			"fw_staged_policy_rules": schema.StringAttribute{
-				Optional:    true,
-				Description: "fw-staged-policy-rules.",
-			},
-			"policies": schema.ListAttribute{
-				ElementType: types.StringType,
-				Optional:    true,
-				Description: "policies.",
-			},
-			"profiles": schema.StringAttribute{
-				Optional:    true,
+		},
+		Blocks: map[string]schema.Block{
+			"profiles": schema.SetNestedBlock{
 				Description: "profiles. Profiles associated with the virtual. REST can return these as a subcollection reference.",
-			},
-			"security_nat_rules": schema.StringAttribute{
-				Optional:    true,
-				Description: "security-nat-rules.",
-			},
-			"auth": schema.ListAttribute{
-				ElementType: types.StringType,
-				Optional:    true,
-				Description: "auth.",
-			},
-			"related_rules": schema.ListAttribute{
-				ElementType: types.StringType,
-				Optional:    true,
-				Description: "related-rules.",
-			},
-			"security_log_profiles": schema.ListAttribute{
-				ElementType: types.StringType,
-				Optional:    true,
-				Description: "security-log-profiles.",
-			},
-			"traffic_classes": schema.ListAttribute{
-				ElementType: types.StringType,
-				Optional:    true,
-				Description: "traffic-classes.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"context": schema.StringAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "context.",
+						},
+					},
+				},
 			},
 		},
 	}
