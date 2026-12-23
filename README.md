@@ -415,6 +415,18 @@ it. Terraform ignores each other entry on the device: an import does not put it 
 state, and no plan removes it. In an entry, Terraform changes only the attributes that
 the configuration gives.
 
+**A change of an existing pool member can reset settings of all members of the pool.**
+BIG-IP replaces the full list of members, and each field that the library does not send
+goes back to its default, for example `description`, `priorityGroup`, `connectionLimit`
+or the monitor of a member. This happens also when you change only one `ratio`. The
+apply reports success, the plan does not show the loss, and a revert is not expected
+to bring the fields back. If the pool has a monitor, the change can fail with
+`bigip.rest.400` instead. To add or delete a member does not cause this.
+
+Until the library has a fix, change an existing member with Terraform only if no member
+of that pool has settings other than those you give here. Else change it with another
+tool.
+
 An entry that is new in the configuration is added to the object. An entry that leaves
 the configuration is deleted from the object, also if it existed before Terraform
 managed it. The preview names each entry that comes or goes. The library refuses this
