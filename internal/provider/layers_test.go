@@ -120,6 +120,8 @@ func TestOnboardingPreviewsNativeProvisioningAndDOWithoutEffects(t *testing.T) {
 		"Common":{"class":"Tenant","modules":{"class":"Provision","ltm":"minimum"}}}`)
 	t.Setenv("FIXTURE_DO", `{"class":"Device","schemaVersion":"1.9.0","async":true,
 		"Common":{"class":"Tenant","license":{"class":"License","regKey":"fixture-private-license"}}}`)
+	t.Setenv("FIXTURE_DO_COMMUNITY", `{"class":"Device","schemaVersion":"1.9.0","async":true,
+		"Common":{"class":"Tenant","fixture-new":{"class":"SnmpCommunity"}}}`)
 	exchange := transport.ExchangeFunc(func(_ context.Context, request *transport.Request) (*transport.Response, error) {
 		const do = "/mgmt/shared/declarative-onboarding"
 		var body string
@@ -155,7 +157,8 @@ func TestOnboardingPreviewsNativeProvisioningAndDOWithoutEffects(t *testing.T) {
 			body = `[]`
 		case request.Method == "GET" && request.Target == do+"/inspect":
 			body = `[{"result":{"status":"OK","code":200},"declaration":{"class":"DO",
-				"declaration":{"class":"Device","schemaVersion":"1.9.0","Common":{"class":"Tenant"}}}}]`
+				"declaration":{"class":"Device","schemaVersion":"1.9.0","Common":{"class":"Tenant",
+				"fixture, \"old\"":{"class":"SnmpCommunity","name":"fixture, \"old\""}}}}}]`
 		// Another tool made the VLAN "later" after DO recorded the device.
 		case request.Method == "GET" && request.Target == do+"/config":
 			body = `[{"Common":{"VLAN":{"first":{"name":"first"}},"Provision":{"ltm":"minimum","gtm":"nominal"}}}]`
@@ -180,6 +183,7 @@ func TestOnboardingPreviewsNativeProvisioningAndDOWithoutEffects(t *testing.T) {
 		{input{Name: "module", Engine: "native", Module: "ltm", Level: "nominal"}, "sys/provision"},
 		{input{Name: "declaration", Engine: "do", Environment: "FIXTURE_DO", Version: "v1"}, "device.DO.License"},
 		{input{Name: "modules", Engine: "do", Environment: "FIXTURE_DO_MODULES", Version: "v1"}, "device.DO.Provision"},
+		{input{Name: "community", Engine: "do", Environment: "FIXTURE_DO_COMMUNITY", Version: "v1"}, "device.DO.SnmpCommunity"},
 	} {
 		planned, changed, err := r.plan(ctx, example.input)
 		if err != nil || !changed || !strings.Contains(planned.Preview, example.footprint) {
@@ -187,6 +191,13 @@ func TestOnboardingPreviewsNativeProvisioningAndDOWithoutEffects(t *testing.T) {
 		}
 		if strings.Contains(string(planned.Stored), "fixture-private-license") || strings.Contains(planned.Preview, "fixture-private-license") {
 			t.Fatal("the DO license escaped the protected document")
+		}
+		// DO uses the community string as the name of the object.
+		if strings.Contains(planned.Preview, "fixture-new") || strings.Contains(planned.Preview, "fixture, ") {
+			t.Fatalf("the preview names an SNMP community: %s", planned.Preview)
+		}
+		if hidden := strings.Contains(planned.Preview, "remove SnmpCommunity /Common/(hidden)"); hidden != (example.Engine == "do") {
+			t.Fatalf("the preview must say that DO removes a community: %s", planned.Preview)
 		}
 		var shown diag.Diagnostics
 		showPreview(planned.Preview, "onboarding "+example.Name, &shown)

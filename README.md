@@ -168,6 +168,9 @@ The plan warns of these effects:
 
 - It names each VLAN, self IP, route, tunnel and SNMP community that DO would delete, and
   each module that DO would change.
+- It does not show the name of an SNMP community, because DO uses the community string as
+  the name. It says only that DO removes or creates one. The sensitive attribute
+  `approved_plan` still holds these names, so protect the state and the plan file.
 - For other classes with named objects, such as trunks, it says that a delete is possible.
   Nobody has tested these classes.
 - It says so if DO's record or its inspection of the device cannot be read. Then the list

@@ -3,12 +3,52 @@
 package provider
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 )
+
+// DO uses the SNMP community string as the name of the object, and the preview names it.
+var (
+	communityEffect = regexp.MustCompile(`(?s)(SnmpCommunity /Common/).*?(, (?:possibly )?(?:remove|create|change module) |$)`)
+	communityEntry  = regexp.MustCompile(`("class":"SnmpCommunity","name":")(?:[^"\\]|\\.)*`)
+)
+
+// hideCommunities gives the JSON of a preview without the community strings of
+// the device and of the declaration.
+func hideCommunities(preview []byte) (string, error) {
+	if !bytes.Contains(preview, []byte("SnmpCommunity")) {
+		return string(preview), nil
+	}
+	var document any
+	decoder := json.NewDecoder(bytes.NewReader(preview))
+	decoder.UseNumber()
+	if err := decoder.Decode(&document); err != nil {
+		return "", err
+	}
+	hidden, err := json.Marshal(withoutCommunities(document))
+	return string(hidden), err
+}
+
+func withoutCommunities(value any) any {
+	switch value := value.(type) {
+	case map[string]any:
+		for key, item := range value {
+			value[key] = withoutCommunities(item)
+		}
+	case []any:
+		for index, item := range value {
+			value[index] = withoutCommunities(item)
+		}
+	case string:
+		return communityEntry.ReplaceAllString(communityEffect.ReplaceAllString(value, "${1}(hidden)${2}"), "${1}(hidden)")
+	}
+	return value
+}
 
 // previewNote is an effect or a warning in a preview.
 type previewNote struct {

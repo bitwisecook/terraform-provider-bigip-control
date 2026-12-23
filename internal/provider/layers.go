@@ -634,7 +634,11 @@ func (r *layer) proposalOf(ctx context.Context, tx *native.Transaction, preview 
 	if err := json.Unmarshal(preview.JSON(), &listing); err != nil {
 		return proposal{}, false, err
 	}
-	result := proposal{Input: r.inputKey(in), Preview: string(preview.JSON())}
+	shown, err := hideCommunities(preview.JSON())
+	if err != nil {
+		return proposal{}, false, err
+	}
+	result := proposal{Input: r.inputKey(in), Preview: shown}
 	if len(listing.Units) == 0 {
 		return result, false, nil
 	}
