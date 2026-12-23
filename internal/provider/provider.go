@@ -116,6 +116,16 @@ func (p *controller) Configure(ctx context.Context, in provider.ConfigureRequest
 }
 
 func openDevice(ctx context.Context, settings configuration) (*client, error) {
+	return openThrough(ctx, settings, func(endpoint, account string) (*native.Connection, error) {
+		return native.HTTPS(endpoint, account, native.TLSOptions{})
+	})
+}
+
+// openThrough opens the configured devices. The connection has the endpoint and
+// the account, and gets its password from the environment for each request.
+func openThrough(
+	ctx context.Context, settings configuration, connect func(endpoint, account string) (*native.Connection, error),
+) (*client, error) {
 	journal, err := filepath.Abs(settings.Journal.ValueString())
 	if err != nil {
 		return nil, err
@@ -130,7 +140,7 @@ func openDevice(ctx context.Context, settings configuration) (*client, error) {
 	passwords := make(map[login]string, len(connections))
 	drivers := make(native.Drivers, len(connections))
 	for name, connection := range connections {
-		https, err := native.HTTPS(connection.endpoint, connection.account, native.TLSOptions{})
+		https, err := connect(connection.endpoint, connection.account)
 		if err != nil {
 			return nil, err
 		}
