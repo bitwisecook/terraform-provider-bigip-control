@@ -291,12 +291,17 @@ func (config objectConfig) draft(tx *native.Transaction, key native.Key, observe
 			}
 			if part.fields == nil {
 				if existing != nil {
-					return fmt.Errorf("removing %s entry %s is not supported by the object codec", field, name)
+					if err := tx.Delete(existing.Key()); err != nil {
+						return err
+					}
 				}
 				continue
 			}
 			if existing == nil {
-				return fmt.Errorf("creating %s entry %s is not supported by the object codec", field, name)
+				if err := addEntry(tx, key.Part(part.kind, name), part.fields); err != nil {
+					return err
+				}
+				continue
 			}
 			for _, id := range part.managed {
 				value, set := part.fields[id]
@@ -316,4 +321,15 @@ func (config objectConfig) draft(tx *native.Transaction, key native.Key, observe
 		}
 	}
 	return nil
+}
+
+// addEntry adds an absent entry. Converge accepts a value that comes later, and
+// Add does not.
+func addEntry(tx *native.Transaction, key native.Key, fields map[string]native.Value) error {
+	for _, value := range fields {
+		if value.Kind() == native.PendingValue {
+			return tx.Converge(key, fields, nil)
+		}
+	}
+	return tx.Add(key, fields)
 }

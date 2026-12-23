@@ -275,6 +275,75 @@ func TestAnEntryOfSomebodyElseIsNotRemoved(t *testing.T) {
 	})
 }
 
+func TestTheEntriesOfAPoolComeAndGo(t *testing.T) {
+	device, err := native.NewFixturePool("/P/shared", []native.FixtureMember{{Name: "/P/web1:80", Ratio: 2}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { device.Close() })
+	lab := &poolLab{FixtureDevice: device, journal: t.TempDir()}
+	member := func(name string, ratio string) string {
+		return fmt.Sprintf("\n members {\n name = %q\n ratio = %s\n }", name, ratio)
+	}
+	config := func(members ...string) string {
+		return lab.pool("/P/shared", "load_balancing_mode = \"ratio-member\""+strings.Join(members, ""))
+	}
+	ratios := func(want map[string]int64) tf.TestCheckFunc {
+		return func(*terraform.State) error {
+			for _, name := range []string{"/P/web1:80", "/P/web2:80", "/P/web3:80"} {
+				ratio, present := lab.Ratio("/P/shared", name)
+				if wanted, ok := want[name]; ok != present || ratio != wanted {
+					return fmt.Errorf("%s has ratio %d, present %v, want %d, %v", name, ratio, present, wanted, ok)
+				}
+			}
+			return nil
+		}
+	}
+	two, three := member("/P/web2:80", "5"), member("/P/web3:80", "7")
+	source := "resource \"terraform_data\" \"ratio\" { input = 9 }\n"
+	tf.UnitTest(t, tf.TestCase{
+		ProtoV6ProviderFactories: lab.factories(t),
+		Steps: []tf.TestStep{
+			{Config: config(), ResourceName: poolAddress, ImportState: true, ImportStateId: "/P/shared", ImportStatePersist: true},
+			{Config: config(two, three), Check: tf.ComposeAggregateTestCheckFunc(lab.commits(1),
+				ratios(map[string]int64{"/P/web1:80": 2, "/P/web2:80": 5, "/P/web3:80": 7}),
+				tf.TestCheckResourceAttr(poolAddress, "members.#", "2"),
+				tf.TestMatchResourceAttr(poolAddress, "preview", regexp.MustCompile("/P/web2:80")))},
+			{Config: config(two, three), PlanOnly: true},
+			// One leaves the configuration. The one that Terraform never had stays.
+			{Config: config(two), Check: tf.ComposeAggregateTestCheckFunc(lab.commits(2),
+				ratios(map[string]int64{"/P/web1:80": 2, "/P/web2:80": 5}),
+				tf.TestMatchResourceAttr(poolAddress, "preview", regexp.MustCompile("/P/web3:80")))},
+			{Config: config(two), PlanOnly: true},
+			// A lost reply does not add the entry again.
+			{PreConfig: func() { lab.loseCommit.Store(true) }, Config: config(two, three), ExpectError: regexp.MustCompile("Apply BIG-IP object")},
+			{Config: config(two, three), Check: tf.ComposeAggregateTestCheckFunc(lab.commits(3),
+				ratios(map[string]int64{"/P/web1:80": 2, "/P/web2:80": 5, "/P/web3:80": 7}))},
+			{Config: config(), Check: tf.ComposeAggregateTestCheckFunc(lab.commits(4), ratios(map[string]int64{"/P/web1:80": 2}))},
+			{Config: config(member("/P/web2:80", "terraform_data.ratio.output")) + source, Check: tf.ComposeAggregateTestCheckFunc(lab.commits(5),
+				ratios(map[string]int64{"/P/web1:80": 2, "/P/web2:80": 9}))},
+			{Config: config(member("/P/web2:80", "terraform_data.ratio.output")) + source, PlanOnly: true},
+		},
+	})
+}
+
+func TestANewPoolCanHaveEntries(t *testing.T) {
+	lab := newPoolLab(t)
+	config := lab.pool("/P/first", "load_balancing_mode = \"ratio-member\"\n members {\n name = \"/P/web2:80\"\n ratio = 5\n }")
+	tf.UnitTest(t, tf.TestCase{
+		ProtoV6ProviderFactories: lab.factories(t),
+		Steps: []tf.TestStep{
+			{Config: config, Check: tf.ComposeAggregateTestCheckFunc(lab.commits(1), func(*terraform.State) error {
+				if ratio, ok := lab.Ratio("/P/first", "/P/web2:80"); !ok || ratio != 5 {
+					return fmt.Errorf("the member has ratio %d, present %v", ratio, ok)
+				}
+				return nil
+			})},
+			{Config: config, PlanOnly: true},
+		},
+	})
+}
+
 func TestAnInputFromAnotherResourceIsPreviewedDuringApply(t *testing.T) {
 	lab := newPoolLab(t)
 	config := func(text string) string {

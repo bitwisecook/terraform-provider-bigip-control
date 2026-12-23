@@ -392,13 +392,18 @@ Import an existing object before managing it, for example with
 `terraform import bigipcontrol_ltm_pool.backend /Common/backend`. Import reads the
 object and records an ownership claim in the journal. An object resource manages
 explicitly configured scalar fields. Its create, update and destroy use the core
-transaction preview and enforce the device's qualified capabilities. Nested
-entry creation and removal require additional codec support.
+transaction preview and enforce the device's qualified capabilities.
 
 An entry, such as a `members` block of a pool, is managed when the configuration has
 it. Terraform ignores each other entry on the device: an import does not put it in the
 state, and no plan removes it. In an entry, Terraform changes only the attributes that
 the configuration gives.
+
+An entry that is new in the configuration is added to the object. An entry that leaves
+the configuration is deleted from the object, also if it existed before Terraform
+managed it. The preview names each entry that comes or goes. The library refuses this
+for a kind whose entries no device check has qualified. It permits the members of a
+pool.
 
 ### DNS objects
 
