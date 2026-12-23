@@ -395,6 +395,11 @@ explicitly configured scalar fields. Its create, update and destroy use the core
 transaction preview and enforce the device's qualified capabilities. Nested
 entry creation and removal require additional codec support.
 
+An entry, such as a `members` block of a pool, is managed when the configuration has
+it. Terraform ignores each other entry on the device: an import does not put it in the
+state, and no plan removes it. In an entry, Terraform changes only the attributes that
+the configuration gives.
+
 ### DNS objects
 
 DNS servers, DNS pools and wide IPs have no resource of their own. Create them,

@@ -389,25 +389,21 @@ func ltmPool() schema.Schema {
 							Optional:    true,
 							Computed:    true,
 							Description: "Priority group.",
-							Default:     int64default.StaticInt64(0),
 						},
 						"ratio": schema.Int64Attribute{
 							Optional:    true,
 							Computed:    true,
 							Description: "Ratio.",
-							Default:     int64default.StaticInt64(1),
 						},
 						"monitor": schema.StringAttribute{
 							Optional:    true,
 							Computed:    true,
 							Description: "Health monitors.",
-							Default:     stringdefault.StaticString("default"),
 						},
 						"session": schema.StringAttribute{
 							Optional:    true,
 							Computed:    true,
 							Description: "Session.",
-							Default:     stringdefault.StaticString("user-enabled"),
 						},
 						"app_service": schema.StringAttribute{
 							Optional:    true,
@@ -417,13 +413,11 @@ func ltmPool() schema.Schema {
 							Optional:    true,
 							Computed:    true,
 							Description: "connection-limit.",
-							Default:     int64default.StaticInt64(0),
 						},
 						"dynamic_ratio": schema.Int64Attribute{
 							Optional:    true,
 							Computed:    true,
 							Description: "dynamic-ratio.",
-							Default:     int64default.StaticInt64(1),
 						},
 						"ephemeral": schema.StringAttribute{
 							Computed:    true,
@@ -433,19 +427,16 @@ func ltmPool() schema.Schema {
 							Optional:    true,
 							Computed:    true,
 							Description: "inherit-profile.",
-							Default:     stringdefault.StaticString("enabled"),
 						},
 						"logging": schema.StringAttribute{
 							Optional:    true,
 							Computed:    true,
 							Description: "logging.",
-							Default:     stringdefault.StaticString("disabled"),
 						},
 						"rate_limit": schema.StringAttribute{
 							Optional:    true,
 							Computed:    true,
 							Description: "rate-limit.",
-							Default:     stringdefault.StaticString("0"),
 						},
 						"state": schema.StringAttribute{
 							Optional:    true,
@@ -455,7 +446,6 @@ func ltmPool() schema.Schema {
 							Optional:    true,
 							Computed:    true,
 							Description: "traffic-acceleration-status.",
-							Default:     stringdefault.StaticString("none"),
 						},
 						"profiles": schema.ListAttribute{
 							ElementType: types.StringType,

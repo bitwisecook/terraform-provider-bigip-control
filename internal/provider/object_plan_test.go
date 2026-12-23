@@ -233,6 +233,48 @@ func TestAChangeThatTheDeviceRefusedIsTriedAgain(t *testing.T) {
 	})
 }
 
+// A member that somebody else made stays, after an import and after a refresh.
+func TestAnEntryOfSomebodyElseIsNotRemoved(t *testing.T) {
+	device, err := native.NewFixturePool("/P/shared", []native.FixtureMember{{Name: "/P/web1:80", Ratio: 2}, {Name: "/P/web2:80", Ratio: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { device.Close() })
+	lab := &poolLab{FixtureDevice: device, journal: t.TempDir()}
+	alone := lab.pool("/P/shared", `load_balancing_mode = "ratio-member"`)
+	member := func(ratio int) string {
+		return lab.pool("/P/shared", fmt.Sprintf("load_balancing_mode = \"ratio-member\"\n members {\n name = \"/P/web1:80\"\n ratio = %d\n }", ratio))
+	}
+	ours := func(want int64) tf.TestCheckFunc {
+		return func(*terraform.State) error {
+			if ratio, ok := lab.Ratio("/P/shared", "/P/web1:80"); !ok || ratio != want {
+				return fmt.Errorf("the member has ratio %d, want %d", ratio, want)
+			}
+			return nil
+		}
+	}
+	theirs := func(*terraform.State) error {
+		if ratio, ok := lab.Ratio("/P/shared", "/P/web2:80"); !ok || ratio != 1 {
+			return fmt.Errorf("the other member has ratio %d, present %v", ratio, ok)
+		}
+		return nil
+	}
+	tf.UnitTest(t, tf.TestCase{
+		ProtoV6ProviderFactories: lab.factories(t),
+		Steps: []tf.TestStep{
+			{Config: alone, ResourceName: poolAddress, ImportState: true, ImportStateId: "/P/shared", ImportStatePersist: true},
+			{Config: alone, Check: tf.ComposeAggregateTestCheckFunc(lab.commits(1), theirs)},
+			{Config: alone, PlanOnly: true},
+			{Config: member(5), Check: tf.ComposeAggregateTestCheckFunc(lab.commits(2), theirs, ours(5),
+				tf.TestCheckResourceAttr(poolAddress, "members.#", "1"))},
+			// The configured ratio stays, and is not planned as the default.
+			{Config: member(5), PlanOnly: true},
+			{Config: member(7), Check: tf.ComposeAggregateTestCheckFunc(lab.commits(3), theirs, ours(7))},
+			{Config: member(7), PlanOnly: true},
+		},
+	})
+}
+
 func TestAnInputFromAnotherResourceIsPreviewedDuringApply(t *testing.T) {
 	lab := newPoolLab(t)
 	config := func(text string) string {

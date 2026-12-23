@@ -5,7 +5,6 @@ package schema
 
 import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -65,7 +64,6 @@ func securityFirewallPolicy() schema.Schema {
 							Optional:    true,
 							Computed:    true,
 							Description: "action.",
-							Default:     stringdefault.StaticString("none"),
 						},
 						"app_service": schema.StringAttribute{
 							Optional:    true,
@@ -87,13 +85,11 @@ func securityFirewallPolicy() schema.Schema {
 							Optional:    true,
 							Computed:    true,
 							Description: "irule-sample-rate.",
-							Default:     int64default.StaticInt64(1),
 						},
 						"log": schema.StringAttribute{
 							Optional:    true,
 							Computed:    true,
 							Description: "log.",
-							Default:     stringdefault.StaticString("no"),
 						},
 						"place_after": schema.StringAttribute{
 							Optional:    true,
@@ -119,7 +115,6 @@ func securityFirewallPolicy() schema.Schema {
 							Optional:    true,
 							Computed:    true,
 							Description: "status.",
-							Default:     stringdefault.StaticString("enabled"),
 						},
 						"virtual_server": schema.StringAttribute{
 							Optional:    true,

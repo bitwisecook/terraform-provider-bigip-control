@@ -473,6 +473,13 @@ func (r *objectResource) refresh(ctx context.Context, state *tfsdk.State, base t
 		if value == nil {
 			continue
 		}
+		if entries, ok := value.(types.Set); ok {
+			var definitions map[string]schema.Attribute
+			if block, ok := spec.Blocks[name].(schema.SetNestedBlock); ok {
+				definitions = block.NestedObject.Attributes
+			}
+			value = onlyEntriesOf(ctx, previous, entries, definitions, diags)
+		}
 		if value.IsNull() && !apply {
 			fieldState, supplied := observed.Field(field.ID)
 			if !supplied || fieldState.State == native.Unread || fieldState.State == native.Opaque {
@@ -486,6 +493,39 @@ func (r *objectResource) refresh(ctx context.Context, state *tfsdk.State, base t
 	if !diags.HasError() {
 		diags.Append(state.Set(ctx, result)...)
 	}
+}
+
+// onlyEntriesOf keeps the entries that the state has. The state has the entries
+// that the resource configured, and an entry that somebody else made is theirs:
+// Terraform must not plan its removal. As for the object, an attribute that the
+// configuration does not give stays null, unless it is computed.
+func onlyEntriesOf(ctx context.Context, state attr.Value, entries types.Set,
+	definitions map[string]schema.Attribute, diags *diag.Diagnostics) types.Set {
+	ours, err := collection(state)
+	if err != nil {
+		diags.AddError("Read BIG-IP parts", err.Error())
+		return entries
+	}
+	kept := []attr.Value{}
+	for _, entry := range entries.Elements() {
+		item := entry.(types.Object)
+		fields := item.Attributes()
+		before, ok := ours[fields["name"].(types.String).ValueString()]
+		if !ok {
+			continue
+		}
+		for name, definition := range definitions {
+			if before[name] != nil && before[name].IsNull() && !definition.IsComputed() {
+				fields[name] = before[name]
+			}
+		}
+		value, ds := types.ObjectValue(item.AttributeTypes(ctx), fields)
+		diags.Append(ds...)
+		kept = append(kept, value)
+	}
+	result, ds := types.SetValue(entries.ElementType(ctx), kept)
+	diags.Append(ds...)
+	return result
 }
 
 // Preserve planned part values and resolve only computed attributes from
@@ -541,6 +581,12 @@ func (r *objectResource) ImportState(ctx context.Context, req resource.ImportSta
 	// Convert the full state before committing the ownership claim.
 	shape := r.schema().Type().(types.ObjectType)
 	values := project(ctx, shape, r.spec.Fields, observed, &resp.Diagnostics)
+	for name, value := range values {
+		// No configuration of this resource has the entries yet.
+		if entries, ok := value.(types.Set); ok {
+			values[name] = onlyEntriesOf(ctx, nil, entries, nil, &resp.Diagnostics)
+		}
+	}
 	values["id"] = types.StringValue(r.client.objectID(req.ID))
 	values["in_sync"] = types.BoolValue(true)
 	result, diags := types.ObjectValue(shape.AttrTypes, values)
