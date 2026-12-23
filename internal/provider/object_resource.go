@@ -65,11 +65,11 @@ func (r *objectResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 
 func (r *objectResource) schema() schema.Schema {
 	shape := r.spec.Schema()
-	shape.Attributes["accept_irreversible"] = schema.BoolAttribute{Optional: true}
+	shape.Attributes["accept_irreversible"] = schema.BoolAttribute{Optional: true, Description: acceptText}
 	shape.Attributes["preview"] = schema.StringAttribute{Computed: true, Description: "JSON preview from the checked transaction."}
-	shape.Attributes["in_sync"] = schema.BoolAttribute{Computed: true}
-	shape.Attributes["run_id"] = schema.StringAttribute{Computed: true}
-	shape.Attributes[approvedPlan] = schema.StringAttribute{Computed: true, Sensitive: true}
+	shape.Attributes["in_sync"] = schema.BoolAttribute{Computed: true, Description: "Whether the device has the configured values."}
+	shape.Attributes["run_id"] = schema.StringAttribute{Computed: true, Description: runText}
+	shape.Attributes[approvedPlan] = schema.StringAttribute{Computed: true, Sensitive: true, Description: approvedText}
 	return shape
 }
 

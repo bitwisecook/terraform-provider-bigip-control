@@ -33,23 +33,30 @@ func (r *objectReader) Schema(ctx context.Context, _ datasource.SchemaRequest, r
 		"name": schema.StringAttribute{Required: true, Description: "Full path of the object."},
 		"id":   schema.StringAttribute{Computed: true, Description: "Authority and full object path."},
 	}
+	resource := r.spec.Schema()
 	for name := range r.spec.Fields {
+		var description string
+		if field, ok := resource.Attributes[name]; ok {
+			description = field.GetDescription()
+		} else if block, ok := resource.Blocks[name]; ok {
+			description = block.GetDescription()
+		}
 		switch t := shape.AttrTypes[name].(type) {
 		case basetypes.StringType:
-			attributes[name] = schema.StringAttribute{Computed: true}
+			attributes[name] = schema.StringAttribute{Computed: true, Description: description}
 		case basetypes.Int64Type:
-			attributes[name] = schema.Int64Attribute{Computed: true}
+			attributes[name] = schema.Int64Attribute{Computed: true, Description: description}
 		case basetypes.BoolType:
-			attributes[name] = schema.BoolAttribute{Computed: true}
+			attributes[name] = schema.BoolAttribute{Computed: true, Description: description}
 		case basetypes.ListType:
-			attributes[name] = schema.ListAttribute{Computed: true, ElementType: t.ElemType}
+			attributes[name] = schema.ListAttribute{Computed: true, ElementType: t.ElemType, Description: description}
 		case basetypes.SetType:
-			attributes[name] = schema.SetAttribute{Computed: true, ElementType: t.ElemType}
+			attributes[name] = schema.SetAttribute{Computed: true, ElementType: t.ElemType, Description: description}
 		default:
 			resp.Diagnostics.AddError("Unsupported catalogue field", fmt.Sprintf("%s.%s has type %T", r.spec.Kind, name, t))
 		}
 	}
-	resp.Schema = schema.Schema{Description: r.spec.Schema().Description, Attributes: attributes}
+	resp.Schema = schema.Schema{Description: resource.Description, Attributes: attributes}
 }
 
 func (r *objectReader) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {

@@ -25,6 +25,14 @@ import (
 
 const approvedPlan = "approved_plan"
 
+// The texts of the attributes that every resource has.
+const (
+	acceptText = "Accepts the effects that the plan shows as not possible to undo. Without it, the apply refuses such a change."
+	runText    = "ID in the journal of the run that made the last change."
+	// The library restores this draft, so it can hold names that the preview hides.
+	approvedText = "Checked transaction that the apply restores. It has no protected input, but it can have the names of objects on the device, so protect the state and the plan file."
+)
+
 type layer struct {
 	kind   string
 	client *client
@@ -41,17 +49,17 @@ func (r *layer) Schema(_ context.Context, _ resource.SchemaRequest, out *resourc
 	attrs := map[string]schema.Attribute{
 		"name": schema.StringAttribute{Required: true, Description: "Stable name, unique per authority and resource type.",
 			PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
-		"accept_irreversible": schema.BoolAttribute{Optional: true},
+		"accept_irreversible": schema.BoolAttribute{Optional: true, Description: acceptText},
 		"preview":             schema.StringAttribute{Computed: true, Description: "JSON preview from the checked transaction."},
 		"in_sync":             schema.BoolAttribute{Computed: true, Description: "Whether the desired configuration or DO revision has been applied."},
-		"run_id":              schema.StringAttribute{Computed: true, Description: "Durable run ID of the last apply."},
+		"run_id":              schema.StringAttribute{Computed: true, Description: runText},
 	}
 	attrs[approvedPlan] = schema.StringAttribute{Computed: true, Sensitive: true,
-		Description: "Redacted checked transaction carried from plan to apply."}
+		Description: approvedText}
 	if r.kind == "onboarding" {
 		attrs["engine"] = schema.StringAttribute{Required: true, Description: "native, do, extension, first_contact, software, dns or ntp."}
-		attrs["module"] = schema.StringAttribute{Optional: true}
-		attrs["level"] = schema.StringAttribute{Optional: true}
+		attrs["module"] = schema.StringAttribute{Optional: true, Description: "BIG-IP module to provision with the native engine, such as ltm."}
+		attrs["level"] = schema.StringAttribute{Optional: true, Description: "Level of the module: none, minimum, nominal or dedicated."}
 		attrs["document_env"] = schema.StringAttribute{Optional: true, Description: "Environment variable holding the DO JSON declaration."}
 		attrs["document_version"] = schema.StringAttribute{Optional: true, Description: "Immutable version of the DO document."}
 		attrs["package_action"] = schema.StringAttribute{Optional: true, Description: "install, upgrade or uninstall an extension RPM."}
@@ -84,9 +92,10 @@ func (r *layer) Schema(_ context.Context, _ resource.SchemaRequest, out *resourc
 			Attributes: map[string]schema.Attribute{
 				"block_id": schema.StringAttribute{Optional: true, Description: "UUID of the instance."},
 				"action":   schema.StringAttribute{Required: true, Description: "create, update_inputs, activate, deactivate or delete."},
-				"creation": schema.SingleNestedAttribute{Optional: true, Attributes: reviewedTemplateSchema("Installed template UUID.")},
+				"creation": schema.SingleNestedAttribute{Optional: true, Description: "Template and inputs of a new block, for the action create.",
+					Attributes: reviewedTemplateSchema("Installed template UUID.")},
 				"input_update": schema.SingleNestedAttribute{
-					Optional: true, Attributes: map[string]schema.Attribute{
+					Optional: true, Description: "Replacement inputs, for the action update_inputs.", Attributes: map[string]schema.Attribute{
 						"parameters_env":     schema.StringAttribute{Required: true, Description: "Environment variable containing the replacement input mapping."},
 						"parameters_version": schema.StringAttribute{Required: true, Description: "Immutable version of the replacement inputs."},
 					},
@@ -99,7 +108,14 @@ func (r *layer) Schema(_ context.Context, _ resource.SchemaRequest, out *resourc
 		attrs["placement"] = schema.MapAttribute{Optional: true, ElementType: types.StringType,
 			Description: "Workload roles mapped to authorities."}
 	}
-	out.Schema = schema.Schema{Attributes: attrs}
+	description := "Changes the device before its applications: module provisioning, a Declarative Onboarding document, an extension package, " +
+		"the expired password of a new device, a software image, or the DNS and NTP servers of the management plane. " +
+		"The engine selects one of them. Destroying the resource only releases the Terraform state."
+	if r.kind == "workload" {
+		description = "Applies the objects of one application: a native workload document, a Declarative API document, a classic iApp service or an " +
+			"iApps LX block. Destroying the resource only releases the Terraform state."
+	}
+	out.Schema = schema.Schema{Description: description, Attributes: attrs}
 }
 
 func reviewedTemplateSchema(description string) map[string]schema.Attribute {

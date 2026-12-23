@@ -64,10 +64,10 @@ func (*controller) Metadata(_ context.Context, _ provider.MetadataRequest, out *
 }
 
 func (*controller) Schema(_ context.Context, _ provider.SchemaRequest, out *provider.SchemaResponse) {
-	out.Schema = schema.Schema{Attributes: map[string]schema.Attribute{
+	out.Schema = schema.Schema{Description: "Previews and changes BIG-IP systems through the bigip-control library.", Attributes: map[string]schema.Attribute{
 		"endpoint":  schema.StringAttribute{Required: true, Description: "Management host and HTTPS port."},
 		"authority": schema.StringAttribute{Required: true, Description: "Authority name used for workload placement."},
-		"username":  schema.StringAttribute{Required: true},
+		"username":  schema.StringAttribute{Required: true, Description: "Management account. Its password comes from the environment variable BIGIP_PASSWORD."},
 		"journal":   schema.StringAttribute{Required: true, Description: "Durable journal directory retained across Terraform processes."},
 		"ca_file": schema.StringAttribute{Optional: true, Description: "PEM file of the certificate authorities to trust in place of " +
 			"the public ones. The device certificate must have the endpoint in its subject alternative name."},
@@ -76,7 +76,7 @@ func (*controller) Schema(_ context.Context, _ provider.SchemaRequest, out *prov
 			Description: "Additional management endpoints keyed by stable journal authority.",
 			NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
 				"endpoint":     schema.StringAttribute{Required: true, Description: "Management host and HTTPS port."},
-				"username":     schema.StringAttribute{Required: true},
+				"username":     schema.StringAttribute{Required: true, Description: "Management account of this endpoint."},
 				"password_env": schema.StringAttribute{Required: true, Description: "Environment variable holding this endpoint's management password."},
 				"ca_file":      schema.StringAttribute{Optional: true, Description: "As ca_file of the provider, which is the default. An empty string trusts the public authorities."},
 			}},
