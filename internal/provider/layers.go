@@ -768,7 +768,7 @@ func (r *layer) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, 
 	}
 	in, known := r.inputs(ctx, req.Plan, &resp.Diagnostics)
 	if !known {
-		r.deferReview(ctx, req.Plan, &resp.Diagnostics)
+		deferReview(ctx, req.Plan, "accept_irreversible", &resp.Diagnostics)
 		return
 	}
 	if err := in.validate(); err != nil {
@@ -836,15 +836,15 @@ func (r *layer) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, 
 }
 
 // deferReview lets apply review inputs that another resource supplies. A person
-// must see an irreversible effect before apply, so its inputs must be known.
-func (r *layer) deferReview(ctx context.Context, plan attributeReader, diags *diag.Diagnostics) {
+// must see an effect before accepting it, so its inputs must be known in the plan.
+func deferReview(ctx context.Context, plan attributeReader, acceptance string, diags *diag.Diagnostics) {
 	var accept types.Bool
-	diags.Append(plan.GetAttribute(ctx, path.Root("accept_irreversible"), &accept)...)
+	diags.Append(plan.GetAttribute(ctx, path.Root(acceptance), &accept)...)
 	if diags.HasError() {
 		return
 	}
 	if accept.IsUnknown() || accept.ValueBool() {
-		diags.AddError("Review BIG-IP resource", "accept_irreversible needs a preview in the plan, and an input of this resource "+
+		diags.AddError("Review BIG-IP resource", acceptance+" needs a preview in the plan, and an input of this resource "+
 			"is known after apply. Apply the resource that supplies it first, for example with -target, then plan again.")
 		return
 	}

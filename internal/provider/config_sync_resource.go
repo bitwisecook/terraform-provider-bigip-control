@@ -103,7 +103,11 @@ func (r *configSyncResource) ModifyPlan(ctx context.Context, req resource.Modify
 	if !req.State.Raw.IsNull() {
 		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	}
-	if resp.Diagnostics.HasError() || plan.Intent.IsUnknown() || plan.RequestID.IsUnknown() {
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if plan.Intent.IsUnknown() || plan.RequestID.IsUnknown() {
+		deferReview(ctx, req.Plan, "accept_receiving_save", &resp.Diagnostics)
 		return
 	}
 	intent, err := plan.reviewedIntent()

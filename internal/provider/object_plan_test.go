@@ -325,3 +325,20 @@ resource "bigipcontrol_workload" "checkout" {
 		},
 	})
 }
+
+func TestAnAcceptedConfigSyncNeedsAKnownIntent(t *testing.T) {
+	lab := newPoolLab(t)
+	tf.UnitTest(t, tf.TestCase{
+		ProtoV6ProviderFactories: lab.factories(t),
+		Steps: []tf.TestStep{{
+			Config: lab.config(`
+resource "terraform_data" "intent" { input = "{}" }
+resource "bigipcontrol_config_sync" "edge" {
+  request_id            = "edge-push"
+  accept_receiving_save = true
+  intent                = terraform_data.intent.output
+}`),
+			ExpectError: regexp.MustCompile("accept_receiving_save needs a preview in the plan"),
+		}},
+	})
+}

@@ -392,7 +392,8 @@ provider finds the run and sends nothing twice.
 A value that another resource supplies during apply is not known in the plan.
 The plan then shows a warning that the preview is deferred. Terraform plans the
 object again during apply, with the known value, and that plan has the full
-checks. An onboarding or workload resource with `accept_irreversible = true`
+checks. A resource that accepts an effect (`accept_irreversible = true` on an
+onboarding or workload resource, `accept_receiving_save = true` on a ConfigSync)
 refuses unknown inputs, because nobody has reviewed what it accepts. Apply the
 source of the value first, for example with `-target`.
 
