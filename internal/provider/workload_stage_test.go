@@ -322,3 +322,126 @@ resource "bigipcontrol_workload_stage" "checkout" {
 		t.Fatalf("the refused stages staged %d writer operations", writer.Writes())
 	}
 }
+
+// The second device refuses its change, so the first one gives the new member
+// back. A member that the document leaves out stays.
+func TestAWorkloadStageRevertsANewMember(t *testing.T) {
+	east, err := native.NewFixturePool("/P/shared", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer east.Close()
+	west, err := native.NewFixturePool("/P/shared", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer west.Close()
+	has := func(device *native.FixtureDevice, pool, member string) bool {
+		_, found := device.Ratio("/P/"+pool, "/P/"+member)
+		return found
+	}
+	var refuse, refused atomic.Bool
+	westExchange := transport.ExchangeFunc(func(ctx context.Context, request *transport.Request) (*transport.Response, error) {
+		if refuse.Load() && request.Method == "PATCH" && strings.HasPrefix(request.Target, "/mgmt/tm/transaction/") &&
+			has(east, "east-pool", "web2:80") {
+			refuse.Store(false)
+			refused.Store(true)
+			return &transport.Response{Status: 400, Body: []byte(`{"code":400,"message":"01070734:3: Configuration error: refused by the test"}`)}, nil
+		}
+		return west.Send(ctx, request)
+	})
+	journal := t.TempDir()
+	open := func(ctx context.Context, _ configuration) (*client, error) {
+		eastConnection, err := native.Fixture(east)
+		if err != nil {
+			return nil, err
+		}
+		defer eastConnection.Close()
+		westConnection, err := native.Exchange(westExchange, true)
+		if err != nil {
+			return nil, err
+		}
+		defer westConnection.Close()
+		adaptor, err := native.Open(ctx, native.Drivers{
+			"east-a": {native.RestDriver{Connection: eastConnection}},
+			"west-a": {native.RestDriver{Connection: westConnection}},
+		}, native.Providers{Journal: journal})
+		if err != nil {
+			return nil, err
+		}
+		t.Cleanup(func() { _ = adaptor.Close() })
+		return &client{adaptor: adaptor, authority: "east-a", journal: journal}, nil
+	}
+	config := func(release string, members ...int) string {
+		var entries []string
+		for _, number := range members {
+			entries = append(entries, fmt.Sprintf("/P/web%d:80: {address: 192.0.2.%d}", number, number))
+		}
+		spec := "spec: {members: {" + strings.Join(entries, ", ") + "}}"
+		return fmt.Sprintf(`
+provider "bigipcontrol" {
+  endpoint  = "fixture-east"
+  authority = "east-a"
+  username  = "fixture"
+  journal   = %q
+  peers     = { west-a = { endpoint = "fixture-west", username = "fixture", password_env = "FIXTURE_WEST" } }
+}
+locals {
+  stage = {
+    release     = %q
+    stage       = "edge"
+    policy      = "revert"
+    authorities = ["east-a", "west-a"]
+    placement   = { primary = "east-a", secondary = "west-a" }
+    document    = <<-DOCUMENT
+version: 1
+application: checkout
+owner: payments
+components:
+  primary: {kind: ltm/pool, role: primary, name: /P/east-pool, %s}
+  secondary: {kind: ltm/pool, role: secondary, name: /P/west-pool, %s}
+DOCUMENT
+  }
+}
+data "bigipcontrol_workload_stage_preview" "checkout" {
+  release     = local.stage.release
+  stage       = local.stage.stage
+  policy      = local.stage.policy
+  authorities = local.stage.authorities
+  placement   = local.stage.placement
+  document    = local.stage.document
+}
+resource "bigipcontrol_workload_stage" "checkout" {
+  release     = local.stage.release
+  stage       = local.stage.stage
+  policy      = local.stage.policy
+  authorities = local.stage.authorities
+  placement   = local.stage.placement
+  document    = local.stage.document
+  approval    = data.bigipcontrol_workload_stage_preview.checkout.approval
+}
+`, journal, release, spec, spec)
+	}
+	tf.UnitTest(t, tf.TestCase{
+		ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){
+			"bigipcontrol": providerserver.NewProtocol6WithError(&controller{open: open}),
+		},
+		Steps: []tf.TestStep{
+			{Config: config("checkout-r1", 1)},
+			{Config: config("checkout-r2", 1, 2), PreConfig: func() { refuse.Store(true) },
+				ExpectError: regexp.MustCompile("bigip.estate.partial")},
+			{Config: config("checkout-r3", 1, 2), PreConfig: func() {
+				if !refused.Load() || has(east, "east-pool", "web2:80") || has(west, "west-pool", "web2:80") ||
+					!has(east, "east-pool", "web1:80") {
+					t.Fatal("the stage did not give the new member back")
+				}
+			}},
+			{Config: config("checkout-r4", 1), Check: func(*terraform.State) error {
+				if !has(east, "east-pool", "web2:80") {
+					return fmt.Errorf("the stage deleted a member that the document only leaves out")
+				}
+				return nil
+			}},
+		},
+	})
+}
