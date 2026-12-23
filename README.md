@@ -422,6 +422,9 @@ components:
     spec: {description: Checkout}
 ```
 
+Give the role a place on the resource, with the authority of the provider:
+`placement = { dns = "edge" }`.
+
 A document does not yet hold the entries of these objects: the virtual servers
 of a DNS server, the members of a DNS pool and the pools of a wide IP.
 
