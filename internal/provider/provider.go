@@ -24,6 +24,7 @@ type configuration struct {
 	Username  types.String `tfsdk:"username"`
 	Journal   types.String `tfsdk:"journal"`
 	Audit     types.String `tfsdk:"audit"`
+	CAFile    types.String `tfsdk:"ca_file"`
 	Peers     types.Map    `tfsdk:"peers"`
 }
 
@@ -31,12 +32,14 @@ type peerConfiguration struct {
 	Endpoint    types.String `tfsdk:"endpoint"`
 	Username    types.String `tfsdk:"username"`
 	PasswordEnv types.String `tfsdk:"password_env"`
+	CAFile      types.String `tfsdk:"ca_file"`
 }
 
 type managementConnection struct {
 	endpoint    string
 	account     string
 	passwordEnv string
+	caFile      string
 }
 
 type controller struct {
@@ -66,6 +69,8 @@ func (*controller) Schema(_ context.Context, _ provider.SchemaRequest, out *prov
 		"authority": schema.StringAttribute{Required: true, Description: "Authority name used for workload placement."},
 		"username":  schema.StringAttribute{Required: true},
 		"journal":   schema.StringAttribute{Required: true, Description: "Durable journal directory retained across Terraform processes."},
+		"ca_file": schema.StringAttribute{Optional: true, Description: "PEM file of the certificate authorities to trust in place of " +
+			"the public ones. The device certificate must have the endpoint in its subject alternative name."},
 		"peers": schema.MapNestedAttribute{
 			Optional:    true,
 			Description: "Additional management endpoints keyed by stable journal authority.",
@@ -73,6 +78,7 @@ func (*controller) Schema(_ context.Context, _ provider.SchemaRequest, out *prov
 				"endpoint":     schema.StringAttribute{Required: true, Description: "Management host and HTTPS port."},
 				"username":     schema.StringAttribute{Required: true},
 				"password_env": schema.StringAttribute{Required: true, Description: "Environment variable holding this endpoint's management password."},
+				"ca_file":      schema.StringAttribute{Optional: true, Description: "As ca_file of the provider, which is the default. An empty string trusts the public authorities."},
 			}},
 		},
 		"audit": schema.StringAttribute{Optional: true, Description: "on-recovery (default) or always."},
@@ -115,17 +121,9 @@ func (p *controller) Configure(ctx context.Context, in provider.ConfigureRequest
 	out.DataSourceData = device
 }
 
-func openDevice(ctx context.Context, settings configuration) (*client, error) {
-	return openThrough(ctx, settings, func(endpoint, account string) (*native.Connection, error) {
-		return native.HTTPS(endpoint, account, native.TLSOptions{})
-	})
-}
-
-// openThrough opens the configured devices. The connection has the endpoint and
+// openDevice opens the configured devices. A connection has the endpoint and
 // the account, and gets its password from the environment for each request.
-func openThrough(
-	ctx context.Context, settings configuration, connect func(endpoint, account string) (*native.Connection, error),
-) (*client, error) {
+func openDevice(ctx context.Context, settings configuration) (*client, error) {
 	journal, err := filepath.Abs(settings.Journal.ValueString())
 	if err != nil {
 		return nil, err
@@ -140,9 +138,9 @@ func openThrough(
 	passwords := make(map[login]string, len(connections))
 	drivers := make(native.Drivers, len(connections))
 	for name, connection := range connections {
-		https, err := connect(connection.endpoint, connection.account)
+		https, err := native.HTTPS(connection.endpoint, connection.account, native.TLSOptions{CAFile: connection.caFile})
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("%s: %w", name, err)
 		}
 		defer https.Close()
 		tmsh, err := native.ShellOverREST(https)
@@ -189,8 +187,11 @@ func openThrough(
 
 func managementConnections(ctx context.Context, settings configuration) (map[string]managementConnection, error) {
 	authority, endpoint := settings.Authority.ValueString(), settings.Endpoint.ValueString()
+	if settings.CAFile.IsUnknown() {
+		return nil, fmt.Errorf("ca_file must be known")
+	}
 	connections := map[string]managementConnection{
-		authority: {endpoint, settings.Username.ValueString(), "BIGIP_PASSWORD"},
+		authority: {endpoint, settings.Username.ValueString(), "BIGIP_PASSWORD", settings.CAFile.ValueString()},
 	}
 	if settings.Peers.IsNull() {
 		return connections, nil
@@ -209,7 +210,14 @@ func managementConnections(ctx context.Context, settings configuration) (map[str
 			return nil, fmt.Errorf("each configured authority needs a separate management endpoint")
 		}
 		endpoints[address] = true
-		connections[name] = managementConnection{address, user, password}
+		if peer.CAFile.IsUnknown() {
+			return nil, fmt.Errorf("ca_file of peer %s must be known", name)
+		}
+		trusted := settings.CAFile
+		if !peer.CAFile.IsNull() {
+			trusted = peer.CAFile
+		}
+		connections[name] = managementConnection{address, user, password, trusted.ValueString()}
 	}
 	return connections, nil
 }

@@ -28,6 +28,8 @@ func TestTerraformDeploysAndRetiresDeclarativeAPIWorkload(t *testing.T) {
 		switch {
 		case req.Method == "GET" && req.Target == "/mgmt/tm/cm/device":
 			return &transport.Response{Status: 200, Body: []byte(`{"items":[{"selfDevice":true,"machineId":"fixture"}]}`)}, nil
+		case req.Method == "GET" && req.Target == "/mgmt/tm/sys/folder/~P":
+			return &transport.Response{Status: 200, Body: []byte(`{"fullPath":"/P"}`)}, nil
 		case req.Method == "GET" && req.Target == collection:
 			body := []byte(`[]`)
 			if current != nil {

@@ -30,6 +30,8 @@ func TestTerraformPreviewsClassicIAppLifecycle(t *testing.T) {
 				return &transport.Response{Status: 200, Body: []byte(`{"fullPath":"/P/shop.app/shop","generation":7,"template":"/P/web","strictUpdates":"enabled","variables":[{"value":"private-iapp-fixture"}]}`)}, nil
 			}
 			return &transport.Response{Status: 404, Body: []byte(`{"code":404}`)}, nil
+		case req.Method == "GET" && req.Target == "/mgmt/tm/sys/folder/~P":
+			return &transport.Response{Status: 200, Body: []byte(`{"fullPath":"/P"}`)}, nil
 		case req.Method == "GET" && req.Target == "/mgmt/tm/sys/version":
 			return &transport.Response{Status: 200, Body: []byte(`{"entries":{"version":{"nestedStats":{"entries":{
 				"Version":{"description":"21.1.0.4"},"Build":{"description":"0.0.3"}

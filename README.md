@@ -38,9 +38,25 @@ A debug library is more than 500 MiB. Use the release library in each package.
 
 The provider runs in the same process as the Go binding and its native library.
 Configure a management endpoint, an authority name and a durable journal. Set
-`BIGIP_PASSWORD` in the provider's environment. HTTPS verifies the device
-certificate against the public certificate authorities in the library. The
-library has no setting for a private authority yet. Native provisioning uses tmsh over that same connection.
+`BIGIP_PASSWORD` in the provider's environment. Native provisioning
+uses tmsh over that same connection.
+
+HTTPS always verifies the device certificate. By default, it must come from a
+public certificate authority. To use your own authority, such as that of your
+company, give its PEM file in `ca_file`. Then only the authorities in that file
+are trusted. The certificate must have the host of `endpoint` in its subject
+alternative name. The certificate that a new BIG-IP makes for itself normally
+does not have it, so give the device its own certificate first.
+
+```hcl
+provider "bigipcontrol" {
+  endpoint  = "bigip.example.net:443"
+  authority = "edge"
+  username  = "automation"
+  journal   = "/var/lib/bigip-control/journal"
+  ca_file   = "company-ca.pem"
+}
+```
 
 The `bigipcontrol_license_status` data source reads the running device's
 licensed version, platform, end date and service-check date. Fields the device
@@ -65,7 +81,8 @@ data "bigipcontrol_config_sync_group" "edge" {
 Use `bigipcontrol_config_sync` to submit a reviewed push from one writer
 to the whole group. Configure the additional management endpoints in
 the provider's `peers` map. Each entry supplies `endpoint`, `username`
-and `password_env`. Use the same authority names and journal for other
+and `password_env`, and can have its own `ca_file` in place of that of the
+provider. Use the same authority names and journal for other
 resources that manage those peers. The primary endpoint still reads
 its password from `BIGIP_PASSWORD`.
 

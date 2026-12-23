@@ -7,7 +7,7 @@ package schema
 import "github.com/hashicorp/terraform-plugin-framework/resource/schema"
 
 // Catalogue is the digest of the catalogue that the schemas come from.
-const Catalogue = "sha256:e661941556a419e9554b389a3a33dd0773d1db4ce13f63fe9926556b19bdd2e8"
+const Catalogue = "sha256:5462d18ba3e3a180d6b5e34877ef51ffcf9f30ef116147b2bce5e8830f798db9"
 
 // Field is the catalogue field of an attribute or a block. A block also
 // has its part kind and the field of each attribute of a part.
@@ -501,6 +501,29 @@ var Resources = []Resource{
 	{Kind: "pem/sfc/metadata-format", Name: "pem_sfc_metadata_format", Schema: pemSfcMetadataFormat, Fields: map[string]Field{
 		"description": {ID: "description", Form: "text"},
 		"definition":  {ID: "definition", Form: "text"},
+	}},
+	{Kind: "security/firewall/policy", Name: "security_firewall_policy", Schema: securityFirewallPolicy, Fields: map[string]Field{
+		"app_service":  {ID: "app-service", Form: "text"},
+		"copy_from":    {ID: "copy-from", Form: "text"},
+		"description":  {ID: "description", Form: "text"},
+		"tm_partition": {ID: "tm-partition", Form: "text"},
+		"rules": {ID: "rules", Kind: "security/firewall/policy/rules", Parts: map[string]Field{
+			"source_address_lists": {ID: "source-address-lists", Form: "links"},
+			"action":               {ID: "action", Form: "text"},
+			"app_service":          {ID: "app-service", Form: "text"},
+			"description":          {ID: "description", Form: "text"},
+			"ip_protocol":          {ID: "ip-protocol", Form: "text"},
+			"irule":                {ID: "irule", Form: "text"},
+			"irule_sample_rate":    {ID: "irule-sample-rate", Form: "integer"},
+			"log":                  {ID: "log", Form: "text"},
+			"place_after":          {ID: "place-after", Form: "text"},
+			"place_before":         {ID: "place-before", Form: "text"},
+			"rule_list":            {ID: "rule-list", Form: "text"},
+			"schedule":             {ID: "schedule", Form: "text"},
+			"service_policy":       {ID: "service-policy", Form: "text"},
+			"status":               {ID: "status", Form: "text"},
+			"virtual_server":       {ID: "virtual-server", Form: "text"},
+		}},
 	}},
 	{Kind: "sys/app-service", Name: "sys_app_service", Schema: sysAppService, Fields: map[string]Field{
 		"declaration": {ID: "declaration", Form: "text"},

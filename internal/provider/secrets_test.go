@@ -6,11 +6,20 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
 	"io"
 	"io/fs"
+	"math/big"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -19,9 +28,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
-	"github.com/bitwisecook/bigip-control-rs/bindings/go/adaptor/native"
-	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 )
 
@@ -30,20 +38,11 @@ import (
 // own log.
 const asProvider = "BIGIPCONTROL_TEST_AS_PROVIDER"
 
-// fixtureTrust lets the library send a secret to a loopback device whose
-// certificate nobody signed.
-const fixtureTrust = "BIGIP_REST_TEST_INSECURE=1"
-
 func TestMain(m *testing.M) {
 	if os.Getenv(asProvider) == "" {
 		os.Exit(m.Run())
 	}
-	open := func(ctx context.Context, settings configuration) (*client, error) {
-		return openThrough(ctx, settings, func(endpoint, account string) (*native.Connection, error) {
-			return native.HTTPS(endpoint, account, native.TLSOptions{InsecureSkipVerify: true})
-		})
-	}
-	err := providerserver.Serve(context.Background(), func() provider.Provider { return &controller{open: open} },
+	err := providerserver.Serve(context.Background(), New,
 		providerserver.ServeOpts{Address: "registry.terraform.io/bitwisecook/bigipcontrol"})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -73,12 +72,16 @@ func newCommandLine(t *testing.T, device http.HandlerFunc, secrets map[string]st
 		}
 		terraform = found
 	}
-	server := httptest.NewTLSServer(http.HandlerFunc(func(out http.ResponseWriter, request *http.Request) {
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(out http.ResponseWriter, request *http.Request) {
 		out.Header().Set("Content-Type", "application/json; charset=UTF-8")
 		device(out, request)
 	}))
+	authority, certificate := privateAuthority(t)
+	server.TLS = &tls.Config{Certificates: []tls.Certificate{certificate}}
+	server.StartTLS()
 	t.Cleanup(server.Close)
 	line := &commandLine{t: t, folder: t.TempDir(), journal: t.TempDir(), terraform: terraform}
+	line.write("ca.pem", authority)
 
 	self, err := os.Executable()
 	if err != nil {
@@ -103,15 +106,46 @@ provider "bigipcontrol" {
   authority = "edge"
   username  = "automation"
   journal   = %q
+  ca_file   = "ca.pem"
 }
 %s`, server.Listener.Addr().String(), line.journal, resource))
-	line.env = append(os.Environ(), asProvider+"=1", fixtureTrust, "TF_LOG=TRACE", "TF_IN_AUTOMATION=1",
+	line.env = append(os.Environ(), asProvider+"=1", "TF_LOG=TRACE", "TF_IN_AUTOMATION=1",
 		"CHECKPOINT_DISABLE=1", "TF_CLI_CONFIG_FILE="+filepath.Join(line.folder, "terraform.rc"))
 	for name, value := range secrets {
 		line.env = append(line.env, name+"="+value)
 		line.secrets = append(line.secrets, value)
 	}
 	return line
+}
+
+// privateAuthority makes a certificate authority, and a certificate from it for
+// a loopback device.
+func privateAuthority(t *testing.T) (string, tls.Certificate) {
+	t.Helper()
+	made := func(template, parent *x509.Certificate, public any, signer any) []byte {
+		template.NotBefore, template.NotAfter = time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
+		der, err := x509.CreateCertificate(rand.Reader, template, parent, public, signer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return der
+	}
+	newKey := func() *ecdsa.PrivateKey {
+		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return key
+	}
+	signer, key := newKey(), newKey()
+	root := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "test authority"},
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}
+	rootDER := made(root, root, signer.Public(), signer)
+	leafDER := made(&x509.Certificate{SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "test device"},
+		IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1)}, KeyUsage: x509.KeyUsageDigitalSignature,
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}, root, key.Public(), signer)
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: rootDER})),
+		tls.Certificate{Certificate: [][]byte{leafDER}, PrivateKey: key}
 }
 
 func (line *commandLine) write(name, body string) {
@@ -334,6 +368,8 @@ func TestNoProtectedParameterLeavesTheProviderProcess(t *testing.T) {
 		switch request.URL.Path {
 		case "/mgmt/tm/sys/version":
 			fmt.Fprint(out, versionReply)
+		case "/mgmt/tm/sys/folder/~P":
+			fmt.Fprint(out, `{"fullPath":"/P"}`)
 		case "/mgmt/tm/auth/user/automation":
 			fmt.Fprint(out, `{"kind":"tm:auth:user:userstate","name":"automation","fullPath":"automation","shell":"bash",
 				"partitionAccess":[{"name":"all-partitions","role":"admin"}]}`)
