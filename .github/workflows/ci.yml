@@ -36,6 +36,23 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
           toolchain: stable
+      # The generator refuses another version of gofmt than the SDK names.
+      - name: Read the Go version of the generator
+        id: generator
+        if: matrix.runner == 'ubuntu-24.04'
+        run: |
+          awk -F'"' '/^name = "gofmt"/ {found = 1} found && /^version/ {sub(/^go/, "", $2); print "go=" $2; exit}' \
+            ../bigip-control-rs/bindings/generator/formatters.toml >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        if: matrix.runner == 'ubuntu-24.04'
+        with:
+          go-version: ${{ steps.generator.outputs.go }}
+          cache: false
+      - name: Check the generated schema
+        if: matrix.runner == 'ubuntu-24.04'
+        run: |
+          cargo run --quiet --locked --manifest-path ../bigip-control-rs/Cargo.toml \
+            -p bigip-control-generator --bin bigip-control-generate -- terraform "$PWD" --check
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version-file: provider/go.mod
@@ -43,11 +60,6 @@ jobs:
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_wrapper: false
-      - name: Check the generated schema
-        if: matrix.runner == 'ubuntu-24.04'
-        run: |
-          cargo run --quiet --locked --manifest-path ../bigip-control-rs/Cargo.toml \
-            -p bigip-control-generator --bin bigip-control-generate -- terraform "$PWD" --check
       - run: tools/sdk.sh fixture
       - run: tools/sdk.sh build
       - run: tools/test.sh
