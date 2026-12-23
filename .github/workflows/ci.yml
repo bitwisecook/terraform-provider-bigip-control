@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: MIT
+name: Provider
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # The provider links a native library, so each platform builds its own package.
+  provider:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: provider
+    env:
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - name: Check out the provider
+        working-directory: .
+        run: |
+          git clone --quiet --no-checkout "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" provider
+          git -C provider fetch --quiet --no-tags origin "$GITHUB_REF"
+          git -C provider checkout --quiet --detach "$GITHUB_SHA"
+      - run: tools/sdk.sh fetch
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          toolchain: stable
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: provider/go.mod
+          cache-dependency-path: provider/go.sum
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+      - name: Check the generated schema
+        if: matrix.runner == 'ubuntu-24.04'
+        run: |
+          cargo run --quiet --locked --manifest-path ../bigip-control-rs/Cargo.toml \
+            -p bigip-control-generator --bin bigip-control-generate -- terraform "$PWD" --check
+      - run: tools/sdk.sh fixture
+      - run: tools/sdk.sh build
+      - run: tools/test.sh
+      - name: Make the package
+        run: |
+          version=0.0.0-dev
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then version=${GITHUB_REF_NAME#v}; fi
+          tools/package.sh "$version"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: provider-${{ matrix.runner }}
+          path: provider/dist/*.zip
+          if-no-files-found: error
+
+  # One checksum file for all platforms. The registry also needs its signature,
+  # and this workflow has no key and publishes nothing.
+  checksums:
+    needs: provider
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          git clone --quiet --no-checkout "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" provider
+          git -C provider fetch --quiet --no-tags origin "$GITHUB_REF"
+          git -C provider checkout --quiet --detach "$GITHUB_SHA"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - working-directory: dist
+        run: |
+          name="terraform-provider-bigipcontrol_${GITHUB_REF_NAME#v}"
+          cp ../provider/terraform-registry-manifest.json "${name}_manifest.json"
+          sha256sum "$name"_* > "${name}_SHA256SUMS"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: registry-release
+          path: dist
+          if-no-files-found: error

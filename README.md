@@ -14,24 +14,33 @@ cargo run -p bigip-control-generator --bin bigip-control-generate -- terraform .
 
 ## Build
 
-Build the C static library from the matching bigip-control-rs checkout and
-link the provider against it. The Go binding expects the library to be named
-`libbigip-control.a`.
+The provider links the native library of bigip-control-rs. `sdk.rev` is the
+revision that it is built and tested with. The scripts use the checkout next to
+this repository, or the one that `BIGIP_CONTROL_SDK` names.
 
 ```bash
-cargo build --locked --manifest-path ../bigip-control-rs/Cargo.toml -p bigip-control-c
-native=$(mktemp -d)
-ln -s "$PWD/../bigip-control-rs/target/debug/libbigip_control_c.a" "$native/libbigip-control.a"
-CGO_LDFLAGS="-L$native" go build .
-CGO_LDFLAGS="-L$native" TF_ACC_TERRAFORM_PATH="$(command -v terraform)" go test ./...
+tools/sdk.sh fetch
+tools/sdk.sh build
+tools/sdk.sh fixture
+tools/test.sh
+tools/package.sh 0.1.0
 ```
+
+`build` makes the release library. `fixture` makes a second library with the
+synthetic capabilities of two recovery tests. `package.sh` refuses that library,
+because its capabilities permit writes that no device check has qualified. The
+package for this platform goes in `dist/`. Nothing is published. The registry
+also needs a signature of the checksum file.
+
+A debug library is more than 500 MiB. Use the release library in each package.
 
 ## Device onboarding and workloads
 
 The provider runs in the same process as the Go binding and its native library.
 Configure a management endpoint, an authority name and a durable journal. Set
 `BIGIP_PASSWORD` in the provider's environment. HTTPS verifies the device
-certificate. Native provisioning uses tmsh over that same connection.
+certificate against the public certificate authorities in the library. The
+library has no setting for a private authority yet. Native provisioning uses tmsh over that same connection.
 
 The `bigipcontrol_license_status` data source reads the running device's
 licensed version, platform, end date and service-check date. Fields the device
@@ -364,3 +373,31 @@ object and records an ownership claim in the journal. An object resource manages
 explicitly configured scalar fields. Its create, update and destroy use the core
 transaction preview and enforce the device's qualified capabilities. Nested
 entry creation and removal require additional codec support.
+
+### Attributes that Terraform manages
+
+Terraform manages the attributes in the configuration. An attribute that was
+never configured keeps the value of the device. When you remove an attribute
+from the configuration, the next apply sets it back to its default.
+
+### Replacement
+
+A new `name` replaces the object. The plan checks the delete of the earlier
+object and the create of the new one. Apply sends each only if its checked
+preview still holds. If a reply is lost, apply again with the same journal. The
+provider finds the run and sends nothing twice.
+
+### Inputs from other resources
+
+A value that another resource supplies during apply is not known in the plan.
+The plan then shows a warning that the preview is deferred. Terraform plans the
+object again during apply, with the known value, and that plan has the full
+checks. An onboarding or workload resource with `accept_irreversible = true`
+refuses unknown inputs, because nobody has reviewed what it accepts. Apply the
+source of the value first, for example with `-target`.
+
+### Secrets
+
+The generated schemas have no attribute for a secret field. Terraform keeps
+each attribute in its state, also a sensitive one. Protected inputs come from
+environment variables, and the plan has only the variable name and the version.
