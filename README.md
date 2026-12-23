@@ -148,6 +148,13 @@ immutable declaration. This keeps the declaration values out of Terraform plans 
 state. A DO revision identifies one deployment by this resource. Change the version
 when the declaration changes.
 
+**DO can delete objects that the declaration does not name.** DO goes back to the
+configuration that it recorded at its first deployment, so it can delete a VLAN or
+self IP that another tool added later, and reset the level of a module. The preview
+does not show this. Before each deployment, compare
+`GET /mgmt/shared/declarative-onboarding/config` with the device, and name in the
+declaration what must stay. That reply can hold secrets.
+
 An expired password for the configured username can be replaced over verified
 HTTPS with the onboarding engine `first_contact`. Put the expired password in
 the environment variable named by `bootstrap_env`, and the replacement in the
