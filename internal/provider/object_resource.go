@@ -232,7 +232,7 @@ func (r *objectResource) draft(ctx context.Context, in input, deleting, creating
 		// The apply drafts the change again when Terraform knows each value.
 		return proposal{Preview: string(preview.JSON())}, true, nil
 	}
-	return engine.proposalOf(tx, preview, in)
+	return engine.proposalOf(ctx, tx, preview, in)
 }
 
 // draftDelete reviews the removal of an object and keeps it in the private

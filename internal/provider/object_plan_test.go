@@ -5,6 +5,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"regexp"
 	"strings"
 	"sync/atomic"
@@ -29,6 +30,8 @@ type poolLab struct {
 	journal string
 	// loseCommit drops the reply of the next commit after its effect.
 	loseCommit atomic.Bool
+	// refuseCommit answers the next commit with a refusal and no effect.
+	refuseCommit atomic.Bool
 }
 
 func newPoolLab(t *testing.T) *poolLab {
@@ -43,6 +46,11 @@ func newPoolLab(t *testing.T) *poolLab {
 
 func (lab *poolLab) factories(t *testing.T) map[string]func() (tfprotov6.ProviderServer, error) {
 	exchange := transport.ExchangeFunc(func(ctx context.Context, request *transport.Request) (*transport.Response, error) {
+		if request.Method == "PATCH" && strings.HasPrefix(request.Target, "/mgmt/tm/transaction/") &&
+			lab.refuseCommit.CompareAndSwap(true, false) {
+			return &transport.Response{Status: 400, Header: http.Header{"Content-Type": {"application/json"}},
+				Body: []byte(`{"code":400,"message":"the fixture refused the commit"}`)}, nil
+		}
 		reply, err := lab.Send(ctx, request)
 		if err == nil && request.Method == "PATCH" && strings.HasPrefix(request.Target, "/mgmt/tm/transaction/") &&
 			lab.loseCommit.CompareAndSwap(true, false) {
@@ -203,6 +211,25 @@ func TestReplacementRecoversEachLostReply(t *testing.T) {
 				{Config: config, PlanOnly: true},
 			},
 		})
+	})
+}
+
+// A run that ended with no change leaves the plan right, so the next apply needs a run of its own.
+func TestAChangeThatTheDeviceRefusedIsTriedAgain(t *testing.T) {
+	lab := newPoolLab(t)
+	first, second := lab.pool("/P/first", "load_balancing_mode = \"ratio-member\""),
+		lab.pool("/P/first", "load_balancing_mode = \"least-connections-member\"")
+	refused := regexp.MustCompile("bigip.rest.400")
+	tf.UnitTest(t, tf.TestCase{
+		ProtoV6ProviderFactories: lab.factories(t),
+		Steps: []tf.TestStep{
+			{Config: first, PreConfig: func() { lab.refuseCommit.Store(true) }, ExpectError: refused},
+			{Config: first, Check: tf.ComposeAggregateTestCheckFunc(lab.commits(1), lab.exists(t, "/P/first", true))},
+			{Config: second, PreConfig: func() { lab.refuseCommit.Store(true) }, ExpectError: refused},
+			{Config: second, Check: tf.ComposeAggregateTestCheckFunc(lab.commits(2),
+				tf.TestCheckResourceAttr(poolAddress, "load_balancing_mode", "least-connections-member"))},
+			{Config: second, PlanOnly: true},
+		},
 	})
 }
 

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	bigip "github.com/bitwisecook/bigip-control-rs/bindings/go"
@@ -622,10 +623,10 @@ func (r *layer) review(ctx context.Context, in input) (proposal, bool, error) {
 		}
 		return proposal{}, false, fmt.Errorf("the preview is missing a required observation")
 	}
-	return r.proposalOf(tx, preview, in)
+	return r.proposalOf(ctx, tx, preview, in)
 }
 
-func (r *layer) proposalOf(tx *native.Transaction, preview *native.Preview, in input) (proposal, bool, error) {
+func (r *layer) proposalOf(ctx context.Context, tx *native.Transaction, preview *native.Preview, in input) (proposal, bool, error) {
 	// Use the executable units, since engine effects can have no field diff.
 	var listing struct {
 		Units []json.RawMessage `json:"units"`
@@ -656,13 +657,39 @@ func (r *layer) proposalOf(tx *native.Transaction, preview *native.Preview, in i
 	if last.Completed != "" {
 		parts = append(parts, last.Completed)
 	}
-	result.Request = "terraform-" + fingerprint(parts...)
-	if request := r.immutableRequest(in); request != "" {
-		result.Request = request
+	if result.Request = r.immutableRequest(in); result.Request == "" {
+		if result.Request, err = r.nextRequest(ctx, parts); err != nil {
+			return proposal{}, false, err
+		}
 	}
 	packet["request_id"], _ = json.Marshal(result.Request)
 	result.Stored, err = json.Marshal(packet)
 	return result, true, err
+}
+
+// nextRequest is the first request ID of a plan whose run has not ended. A plan
+// is right again after a run that changed nothing, and that needs a new run. The
+// run of an interrupted apply has not ended, so its request ID stays the same.
+func (r *layer) nextRequest(ctx context.Context, parts []string) (string, error) {
+	for attempt := 1; ; attempt++ {
+		request := "terraform-" + fingerprint(parts...)
+		if attempt > 1 {
+			request = "terraform-" + fingerprint(append(slices.Clone(parts), fmt.Sprint(attempt))...)
+		}
+		run, err := r.find(ctx, request)
+		if err != nil || run == nil {
+			return request, err
+		}
+		status, err := run.Status(ctx)
+		run.Close()
+		if err != nil {
+			return "", err
+		}
+		switch status.State {
+		case "admitted", "in-doubt", "prepared":
+			return request, nil
+		}
+	}
 }
 
 func (r *layer) immutableRequest(in input) string {
