@@ -312,6 +312,10 @@ Apply qualifies it again. A run with a lost reply is found by its durable reques
 Keep the journal when rebuilding the provider process. Removing one of these resources
 from Terraform releases Terraform tracking and keeps the device configuration.
 
+If the device changes between a saved plan and its apply, the apply sends nothing.
+Terraform then reports `Provider produced inconsistent final plan` and calls it a bug
+in the provider. It is not: the preview is no longer true. Run `terraform plan` again.
+
 The device still needs a qualified capability for each live write.
 
 ## Native workload stages
