@@ -149,8 +149,8 @@ state. A DO revision identifies one deployment by this resource. Change the vers
 when the declaration changes.
 
 **DO can delete objects that the declaration does not name.** DO goes back to the
-configuration that it recorded at its first deployment, so it can delete a VLAN or
-self IP that another tool added later, and reset the level of a module. The preview
+configuration that it recorded at its first deployment, so it can delete a VLAN,
+self IP or route in Common that another tool added later, and reset the level of a module. The preview
 does not show this. Before each deployment, compare
 `GET /mgmt/shared/declarative-onboarding/config` with the device, and name in the
 declaration what must stay. That reply can hold secrets.
