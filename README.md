@@ -153,12 +153,16 @@ resource. Read the warnings before you approve the plan. `terraform apply
 -auto-approve` accepts them unread, so do not use it for DO without a reviewed,
 saved plan.
 
-**DO can delete objects that the declaration does not name.** DO goes back to the
-configuration that it recorded at its first deployment, so it can delete a VLAN,
-self IP or route in Common that another tool added later, and reset the level of a module. The preview
-does not show this. Before each deployment, compare
-`GET /mgmt/shared/declarative-onboarding/config` with the device, and name in the
-declaration what must stay. That reply can hold secrets.
+**DO can delete VLANs, self IPs and routes in Common that the declaration does not
+name, and the preview does not say so.** A declaration that names one VLAN or one self
+IP can delete all the others. This includes objects that DO recorded at its first
+deployment and that nobody changed. A declaration that names none can delete those that
+another tool added after that deployment, and can reset the level of a module, which
+restarts services.
+
+Before each deployment, list the VLANs, self IPs, routes and module levels of the
+device. Name in the declaration each one that must stay, with its present values. A
+preview with no such warning does not mean that they are safe.
 
 An expired password for the configured username can be replaced over verified
 HTTPS with the onboarding engine `first_contact`. Put the expired password in
