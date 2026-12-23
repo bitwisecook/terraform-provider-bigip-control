@@ -151,7 +151,7 @@ resource "bigipcontrol_workload" "shop" {
 }
 
 // Build the native library with BIGIP_PRIVATE_CATALOGUE set to the absolute
-// path of testdata/iapps-lx-capability, then run with
+// path of testdata/private-capability, then run with
 // BIGIP_IAPPS_LX_FIXTURE_CAPABILITY=1. The pack uses a synthetic device version.
 func TestIAppsLXActivationAppliesAndReopensWithoutReplay(t *testing.T) {
 	if os.Getenv("BIGIP_IAPPS_LX_FIXTURE_CAPABILITY") == "" {

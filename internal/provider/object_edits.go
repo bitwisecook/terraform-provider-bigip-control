@@ -3,6 +3,7 @@
 package provider
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"slices"
@@ -11,6 +12,8 @@ import (
 	catalogue "github.com/bitwisecook/terraform-provider-bigipcontrol/internal/schema"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -18,7 +21,15 @@ type objectConfig struct {
 	fields  map[string]native.Value
 	managed []string
 	parts   map[string]map[string]partConfig
+	// deferred lists the configured paths whose values another resource
+	// supplies during apply.
+	deferred []string
+	// opaque reports a deferred collection, whose entries cannot be drafted.
+	opaque bool
 }
+
+// knownAfterApply is the source that a preview shows for a deferred value.
+const knownAfterApply = "known after apply"
 
 type partConfig struct {
 	kind    string
@@ -26,12 +37,20 @@ type partConfig struct {
 	managed []string
 }
 
-func objectEdits(spec catalogue.Resource, configured, planned, previous map[string]attr.Value) (objectConfig, error) {
+// objectEdits compiles the configuration into edits. The released attributes
+// were configured by the last apply and are now absent, so they go back to
+// their defaults.
+func objectEdits(spec catalogue.Resource, configured, planned, previous map[string]attr.Value,
+	released []string) (objectConfig, error) {
 	shape := spec.Schema()
-	fields, managed, err := editFields(spec.Fields, shape.Attributes, configured, planned)
-	config := objectConfig{fields: fields, managed: managed, parts: make(map[string]map[string]partConfig)}
+	fields, managed, deferred, err := editFields(spec.Fields, shape.Attributes, configured, planned)
+	config := objectConfig{fields: fields, managed: managed, deferred: deferred,
+		parts: make(map[string]map[string]partConfig)}
 	if err != nil {
 		return config, err
+	}
+	for _, name := range released {
+		config.managed = append(config.managed, spec.Fields[name].ID)
 	}
 	for _, name := range slices.Sorted(maps.Keys(shape.Blocks)) {
 		block, ok := shape.Blocks[name].(schema.SetNestedBlock)
@@ -39,6 +58,11 @@ func objectEdits(spec catalogue.Resource, configured, planned, previous map[stri
 			return config, fmt.Errorf("the writable collection %s must have keyed entries", name)
 		}
 		field := spec.Fields[name]
+		if deferredEntries(configured[name]) || deferredEntries(planned[name]) {
+			config.deferred = append(config.deferred, name)
+			config.opaque = true
+			continue
+		}
 		wanted, err := collection(planned[name])
 		if err != nil {
 			return config, fmt.Errorf("%s: %w", name, err)
@@ -56,10 +80,13 @@ func objectEdits(spec catalogue.Resource, configured, planned, previous map[stri
 		}
 		config.parts[field.ID] = make(map[string]partConfig)
 		for _, part := range slices.Sorted(maps.Keys(wanted)) {
-			fields, managed, err := editFields(field.Parts, block.NestedObject.Attributes,
+			fields, managed, deferred, err := editFields(field.Parts, block.NestedObject.Attributes,
 				configuredParts[part], wanted[part])
 			if err != nil {
 				return config, fmt.Errorf("%s %s: %w", name, part, err)
+			}
+			for _, attribute := range deferred {
+				config.deferred = append(config.deferred, fmt.Sprintf("%s[%s].%s", name, part, attribute))
 			}
 			config.parts[field.ID][part] = partConfig{kind: field.Kind, fields: fields, managed: managed}
 		}
@@ -72,12 +99,77 @@ func objectEdits(spec catalogue.Resource, configured, planned, previous map[stri
 	return config, nil
 }
 
+// deferredEntries reports a collection whose entries, or the names of its
+// entries, are known only during apply.
+func deferredEntries(value attr.Value) bool {
+	set, ok := value.(types.Set)
+	if !ok || set.IsNull() {
+		return false
+	}
+	if set.IsUnknown() {
+		return true
+	}
+	return slices.ContainsFunc(set.Elements(), func(entry attr.Value) bool {
+		item, ok := entry.(types.Object)
+		if entry.IsUnknown() || !ok {
+			return entry.IsUnknown()
+		}
+		name := item.Attributes()["name"]
+		return name != nil && name.IsUnknown()
+	})
+}
+
+// replaces reports a change that Terraform makes with a replacement. The plugin
+// framework tells it to Terraform, but not to ModifyPlan.
+func replaces(ctx context.Context, attributes map[string]schema.Attribute, previous, planned map[string]attr.Value) bool {
+	for name, attribute := range attributes {
+		var modifiers []planmodifier.Describer
+		switch attribute := attribute.(type) {
+		case schema.StringAttribute:
+			modifiers = describers(attribute.PlanModifiers)
+		case schema.BoolAttribute:
+			modifiers = describers(attribute.PlanModifiers)
+		case schema.Int64Attribute:
+			modifiers = describers(attribute.PlanModifiers)
+		case schema.ListAttribute:
+			modifiers = describers(attribute.PlanModifiers)
+		}
+		replace := slices.ContainsFunc(modifiers, func(modifier planmodifier.Describer) bool {
+			return modifier.Description(ctx) == stringplanmodifier.RequiresReplace().Description(ctx)
+		})
+		if before, after := previous[name], planned[name]; replace && before != nil && after != nil && !before.Equal(after) {
+			return true
+		}
+	}
+	return false
+}
+
+func describers[M planmodifier.Describer](modifiers []M) []planmodifier.Describer {
+	result := make([]planmodifier.Describer, 0, len(modifiers))
+	for _, modifier := range modifiers {
+		result = append(result, modifier)
+	}
+	return result
+}
+
+// configuredFields lists the attributes that the configuration gives. They
+// are the ones that the resource manages.
+func configuredFields(spec catalogue.Resource, configured map[string]attr.Value) []string {
+	names := []string{}
+	for _, name := range slices.Sorted(maps.Keys(spec.Fields)) {
+		if spec.Fields[name].Kind == "" && hasValue(configured[name]) {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
 // Only explicitly configured fields are managed. An omitted field is
 // left to the device, including fields populated by refresh or import.
 func editFields(fields map[string]catalogue.Field, attributes map[string]schema.Attribute,
-	configured, planned map[string]attr.Value) (map[string]native.Value, []string, error) {
+	configured, planned map[string]attr.Value) (map[string]native.Value, []string, []string, error) {
 	desired := make(map[string]native.Value)
-	var managed []string
+	var managed, deferred []string
 	for _, name := range slices.Sorted(maps.Keys(attributes)) {
 		field, ok := fields[name]
 		definition := attributes[name]
@@ -88,20 +180,28 @@ func editFields(fields map[string]catalogue.Field, attributes map[string]schema.
 		if !hasValue(configured[name]) {
 			continue
 		}
-		if value == nil || value.IsUnknown() {
-			return nil, nil, fmt.Errorf("%s must be known during planning", name)
-		}
 		managed = append(managed, field.ID)
+		if value == nil || unresolved(value) {
+			desired[field.ID] = native.Pending(knownAfterApply)
+			deferred = append(deferred, name)
+			continue
+		}
 		if value.IsNull() {
 			continue
 		}
 		nativeValue, err := toNative(value, field.Form)
 		if err != nil {
-			return nil, nil, fmt.Errorf("%s: %w", name, err)
+			return nil, nil, nil, fmt.Errorf("%s: %w", name, err)
 		}
 		desired[field.ID] = nativeValue
 	}
-	return desired, managed, nil
+	return desired, managed, deferred, nil
+}
+
+// unresolved reports a value that is unknown, in full or in one of its items.
+func unresolved(value attr.Value) bool {
+	list, ok := value.(types.List)
+	return value.IsUnknown() || ok && slices.ContainsFunc(list.Elements(), attr.Value.IsUnknown)
 }
 
 func hasValue(value attr.Value) bool { return value != nil && !value.IsNull() }
@@ -164,7 +264,12 @@ func collection(value attr.Value) (map[string]map[string]attr.Value, error) {
 }
 
 func (config objectConfig) draft(tx *native.Transaction, key native.Key, observed *native.Observation) error {
-	if observed == nil {
+	if observed == nil && len(config.deferred) != 0 {
+		// Converge adds an absent object, and accepts a value that comes later.
+		if err := tx.Converge(key, config.fields, nil); err != nil {
+			return err
+		}
+	} else if observed == nil {
 		if err := tx.Add(key, config.fields); err != nil {
 			return err
 		}
@@ -196,7 +301,11 @@ func (config objectConfig) draft(tx *native.Transaction, key native.Key, observe
 			for _, id := range part.managed {
 				value, set := part.fields[id]
 				at := []string{field, name, id}
-				if set {
+				if set && value.Kind() == native.PendingValue {
+					if err := tx.Pending(key, at, knownAfterApply); err != nil {
+						return err
+					}
+				} else if set {
 					if err := tx.Set(key, at, value); err != nil {
 						return err
 					}

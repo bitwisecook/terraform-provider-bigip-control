@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/bitwisecook/bigip-control-rs/bindings/go/adaptor/native"
 	catalogue "github.com/bitwisecook/terraform-provider-bigipcontrol/internal/schema"
@@ -19,7 +20,35 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-const deletePreview = "delete_preview"
+// The keys of the private state.
+const (
+	deletePreview = "delete_preview"
+	managedObject = "managed_object"
+)
+
+// managed is what the last apply of a resource managed. Terraform gives it to
+// the plan of a replacement too, where the prior state is null.
+type managed struct {
+	Name   string   `json:"name"`
+	Accept bool     `json:"accept_irreversible"`
+	Fields []string `json:"fields"`
+}
+
+type privateReader interface {
+	GetKey(context.Context, string) ([]byte, diag.Diagnostics)
+}
+
+func managedOf(ctx context.Context, private privateReader, diags *diag.Diagnostics) managed {
+	var last managed
+	raw, ds := private.GetKey(ctx, managedObject)
+	diags.Append(ds...)
+	if len(raw) != 0 {
+		if err := json.Unmarshal(raw, &last); err != nil {
+			diags.AddError("Read BIG-IP private state", err.Error())
+		}
+	}
+	return last
+}
 
 type objectResource struct {
 	spec   catalogue.Resource
@@ -155,7 +184,8 @@ func (r *objectResource) draft(ctx context.Context, in input, deleting, creating
 				return proposal{}, false, err
 			}
 			if last.Completed == "" || last.Input != engine.inputKey(in) {
-				return proposal{}, false, fmt.Errorf("import %s into Terraform before managing it", key)
+				return proposal{}, false, fmt.Errorf("%s exists. Import it into Terraform before managing it. "+
+					"To replace a tainted resource, run terraform untaint, then plan with -replace", key)
 			}
 			// Resume the already completed create so apply can finish its claim.
 			return last, true, nil
@@ -198,7 +228,64 @@ func (r *objectResource) draft(ctx context.Context, in input, deleting, creating
 		}
 		return proposal{}, false, fmt.Errorf("the object preview is incomplete")
 	}
+	if len(config.deferred) != 0 {
+		// The apply drafts the change again when Terraform knows each value.
+		return proposal{Preview: string(preview.JSON())}, true, nil
+	}
 	return engine.proposalOf(tx, preview, in)
+}
+
+// draftDelete reviews the removal of an object and keeps it in the private
+// part of the plan, where Delete finds it.
+func (r *objectResource) draftDelete(ctx context.Context, name string, accept bool, resp *resource.ModifyPlanResponse) {
+	in := input{Name: name, Engine: "object", Irreversible: accept, Document: "delete"}
+	reviewed, _, err := r.draft(ctx, in, true, false, objectConfig{})
+	if err != nil {
+		resp.Diagnostics.AddError("Preview BIG-IP object", err.Error())
+		return
+	}
+	packet, err := json.Marshal(reviewed)
+	if err != nil {
+		resp.Diagnostics.AddError("Save BIG-IP delete preview", err.Error())
+		return
+	}
+	resp.Diagnostics.Append(resp.Private.SetKey(ctx, deletePreview, packet)...)
+}
+
+type privateWriter interface {
+	SetKey(context.Context, string, []byte) diag.Diagnostics
+}
+
+func manage(ctx context.Context, object managed, private privateWriter, diags *diag.Diagnostics) {
+	packet, err := json.Marshal(object)
+	if err != nil {
+		diags.AddError("Save BIG-IP private state", err.Error())
+		return
+	}
+	diags.Append(private.SetKey(ctx, managedObject, packet)...)
+}
+
+// remember keeps what an apply managed for the next plan. A failed apply keeps
+// the earlier record, because its change can still be unsettled.
+func (r *objectResource) remember(ctx context.Context, config tfsdk.Config, private privateWriter, diags *diag.Diagnostics) {
+	if diags.HasError() {
+		return
+	}
+	var desired types.Object
+	diags.Append(config.Get(ctx, &desired)...)
+	if name, ok := desired.Attributes()["name"].(types.String); ok {
+		manage(ctx, managed{Name: name.ValueString(), Fields: configuredFields(r.spec, desired.Attributes())}, private, diags)
+		diags.Append(private.SetKey(ctx, deletePreview, nil)...)
+	}
+}
+
+// deferPlan leaves the computed attributes unknown. Terraform plans the resource
+// again during apply, when it knows each input, and that plan has the preview.
+func deferPlan(ctx context.Context, summary, detail string, resp *resource.ModifyPlanResponse) {
+	resp.Diagnostics.AddWarning(summary, detail)
+	for _, name := range []string{"preview", "run_id", approvedPlan} {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root(name), types.StringUnknown())...)
+	}
 }
 
 func (r *objectResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
@@ -212,40 +299,85 @@ func (r *objectResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	deleting := planned.IsNull()
-	source := config
-	if deleting {
-		source = previous
+	if planned.IsNull() {
+		if in, known := objectInput(previous, true); known {
+			r.draftDelete(ctx, in.Name, in.Irreversible, resp)
+		}
+		return
 	}
-	in, known := objectInput(source, deleting)
+	last := managedOf(ctx, req.Private, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if before, ok := objectInput(previous, true); ok && !previous.IsNull() {
+		last.Name, last.Accept = before.Name, before.Irreversible
+	}
+	in, known := objectInput(config, false)
+	if previous.IsNull() && last.Name != "" {
+		// Terraform plans the second half of a replacement as a create, and
+		// deletes the earlier object with the private part of this plan.
+		r.draftDelete(ctx, last.Name, last.Accept, resp)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		if known && last.Name == in.Name {
+			resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("id"), types.StringValue(r.client.objectID(in.Name)))...)
+			resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("in_sync"), types.BoolValue(true))...)
+			deferPlan(ctx, "Preview of a replacement", fmt.Sprintf("This plan deletes %s %s and makes it again. The preview "+
+				"of the new object is known after the delete. Do not use create_before_destroy, because both objects have the same name.",
+				r.spec.Kind, in.Name), resp)
+			return
+		}
+		last = managed{}
+	}
 	if !known {
+		if last.Name != "" {
+			manage(ctx, last, resp.Private, &resp.Diagnostics)
+		}
+		deferPlan(ctx, "Preview deferred to apply", fmt.Sprintf("The name or accept_irreversible of this %s is known "+
+			"after apply. Apply previews the change then, and refuses an object that exists and is not in the state.", r.spec.Kind), resp)
 		return
 	}
-	var edits objectConfig
-	if !deleting {
-		var err error
-		edits, err = objectEdits(r.spec, config.Attributes(), planned.Attributes(), previous.Attributes())
-		if err != nil {
-			resp.Diagnostics.AddError("Compile BIG-IP object", err.Error())
-			return
+	if !previous.IsNull() && replaces(ctx, r.spec.Schema().Attributes, previous.Attributes(), planned.Attributes()) {
+		// Terraform discards this half and plans the create next.
+		manage(ctx, last, resp.Private, &resp.Diagnostics)
+		return
+	}
+	configured := configuredFields(r.spec, config.Attributes())
+	var released []string
+	for _, name := range last.Fields {
+		if _, current := r.spec.Fields[name]; current && !slices.Contains(configured, name) {
+			released = append(released, name)
 		}
 	}
-	proposal, changed, err := r.draft(ctx, in, deleting, previous.IsNull(), edits)
+	if !previous.IsNull() {
+		r.keepUnmanaged(ctx, configured, released, previous, resp)
+		// A forced replacement plans the create next, and needs this record.
+		manage(ctx, last, resp.Private, &resp.Diagnostics)
+	}
+	edits, err := objectEdits(r.spec, config.Attributes(), planned.Attributes(), previous.Attributes(), released)
 	if err != nil {
-		resp.Diagnostics.AddError("Preview BIG-IP object", err.Error())
-		return
-	}
-	if deleting {
-		packet, err := json.Marshal(proposal)
-		if err != nil {
-			resp.Diagnostics.AddError("Save BIG-IP delete preview", err.Error())
-			return
-		}
-		resp.Diagnostics.Append(resp.Private.SetKey(ctx, deletePreview, packet)...)
+		resp.Diagnostics.AddError("Compile BIG-IP object", err.Error())
 		return
 	}
 	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("id"), types.StringValue(r.client.objectID(in.Name)))...)
 	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("in_sync"), types.BoolValue(true))...)
+	if edits.opaque {
+		deferPlan(ctx, "Preview deferred to apply", fmt.Sprintf("These inputs of %s %s are known after apply: %s. "+
+			"Apply previews the change then.", r.spec.Kind, in.Name, strings.Join(edits.deferred, ", ")), resp)
+		return
+	}
+	proposal, changed, err := r.draft(ctx, in, false, previous.IsNull(), edits)
+	if err != nil {
+		resp.Diagnostics.AddError("Preview BIG-IP object", err.Error())
+		return
+	}
+	if len(edits.deferred) != 0 && proposal.Request == "" {
+		deferPlan(ctx, "Preview with inputs known after apply", fmt.Sprintf("These inputs of %s %s are known after apply: %s. "+
+			"Apply previews the change again with their values. The preview without them is:\n%s",
+			r.spec.Kind, in.Name, strings.Join(edits.deferred, ", "), proposal.Preview), resp)
+		return
+	}
 	if !changed && !previous.IsNull() {
 		for _, name := range []string{"preview", "run_id", approvedPlan} {
 			resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root(name), previous.Attributes()[name])...)
@@ -269,6 +401,23 @@ func (r *objectResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("run_id"), types.StringUnknown())...)
 	} else if previous.IsNull() {
 		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("run_id"), types.StringValue(""))...)
+	}
+}
+
+// keepUnmanaged plans the value of the device for an attribute that the
+// configuration does not give, in place of the default of the schema.
+func (r *objectResource) keepUnmanaged(ctx context.Context, configured, released []string,
+	previous types.Object, resp *resource.ModifyPlanResponse) {
+	shape := r.spec.Schema()
+	for name, attribute := range shape.Attributes {
+		field, ok := r.spec.Fields[name]
+		if !ok || field.Kind != "" || !attribute.IsComputed() ||
+			slices.Contains(configured, name) || slices.Contains(released, name) {
+			continue
+		}
+		if value := previous.Attributes()[name]; hasValue(value) {
+			resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root(name), value)...)
+		}
 	}
 }
 
@@ -481,10 +630,12 @@ func (r *objectResource) adoptCreated(ctx context.Context, key native.Key, view 
 
 func (r *objectResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	r.apply(ctx, req.Config, req.Plan, &resp.State, true, &resp.Diagnostics)
+	r.remember(ctx, req.Config, resp.Private, &resp.Diagnostics)
 }
 
 func (r *objectResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	r.apply(ctx, req.Config, req.Plan, &resp.State, false, &resp.Diagnostics)
+	r.remember(ctx, req.Config, resp.Private, &resp.Diagnostics)
 }
 
 func (r *objectResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

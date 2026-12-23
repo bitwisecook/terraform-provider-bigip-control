@@ -645,7 +645,18 @@ func (r *layer) proposalOf(tx *native.Transaction, preview *native.Preview, in i
 	if err := json.Unmarshal(stored, &packet); err != nil {
 		return proposal{}, false, err
 	}
-	result.Request = "terraform-" + fingerprint(r.identity(in), preview.Digest())
+	// A preview has the same digest each time that it makes the same absent
+	// object. The last completed run separates the requests, so that a create
+	// after a delete does not find the run of the first create.
+	last, err := r.locator(in)
+	if err != nil {
+		return proposal{}, false, err
+	}
+	parts := []string{r.identity(in), preview.Digest()}
+	if last.Completed != "" {
+		parts = append(parts, last.Completed)
+	}
+	result.Request = "terraform-" + fingerprint(parts...)
 	if request := r.immutableRequest(in); request != "" {
 		result.Request = request
 	}
@@ -757,6 +768,7 @@ func (r *layer) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, 
 	}
 	in, known := r.inputs(ctx, req.Plan, &resp.Diagnostics)
 	if !known {
+		r.deferReview(ctx, req.Plan, &resp.Diagnostics)
 		return
 	}
 	if err := in.validate(); err != nil {
@@ -821,6 +833,23 @@ func (r *layer) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, 
 	}
 	resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root(approvedPlan), types.StringValue(string(encoded)))...)
 
+}
+
+// deferReview lets apply review inputs that another resource supplies. A person
+// must see an irreversible effect before apply, so its inputs must be known.
+func (r *layer) deferReview(ctx context.Context, plan attributeReader, diags *diag.Diagnostics) {
+	var accept types.Bool
+	diags.Append(plan.GetAttribute(ctx, path.Root("accept_irreversible"), &accept)...)
+	if diags.HasError() {
+		return
+	}
+	if accept.IsUnknown() || accept.ValueBool() {
+		diags.AddError("Review BIG-IP resource", "accept_irreversible needs a preview in the plan, and an input of this resource "+
+			"is known after apply. Apply the resource that supplies it first, for example with -target, then plan again.")
+		return
+	}
+	diags.AddWarning("Preview deferred to apply", "An input of this resource is known after apply. Apply previews the change then, "+
+		"and refuses a step that has no inverse.")
 }
 
 func (r *layer) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {

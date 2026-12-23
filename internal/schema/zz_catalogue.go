@@ -7,7 +7,7 @@ package schema
 import "github.com/hashicorp/terraform-plugin-framework/resource/schema"
 
 // Catalogue is the digest of the catalogue that the schemas come from.
-const Catalogue = "sha256:82c3204ca81e1e92a7bdb5ae115e32320a91dea0f90adb7dd004db1b7eae366e"
+const Catalogue = "sha256:e661941556a419e9554b389a3a33dd0773d1db4ce13f63fe9926556b19bdd2e8"
 
 // Field is the catalogue field of an attribute or a block. A block also
 // has its part kind and the field of each attribute of a part.
@@ -178,7 +178,7 @@ var Resources = []Resource{
 		}},
 	}},
 	{Kind: "cli/script", Name: "cli_script", Schema: cliScript, Fields: map[string]Field{
-		"definition":           {ID: "definition", Form: "code"},
+		"definition":           {ID: "code", Form: "code"},
 		"app_service":          {ID: "app-service", Form: "text"},
 		"description":          {ID: "description", Form: "text"},
 		"ignore_verification":  {ID: "ignore-verification", Form: "text"},
@@ -193,7 +193,7 @@ var Resources = []Resource{
 		"verification_status":  {ID: "verification-status", Form: "text"},
 	}},
 	{Kind: "gtm/rule", Name: "gtm_rule", Schema: gtmRule, Fields: map[string]Field{
-		"definition":   {ID: "definition", Form: "code"},
+		"definition":   {ID: "code", Form: "code"},
 		"app_service":  {ID: "app-service", Form: "text"},
 		"check":        {ID: "check", Form: "text"},
 		"tm_partition": {ID: "tm-partition", Form: "text"},
@@ -396,7 +396,7 @@ var Resources = []Resource{
 		"untrusted_cert_response_control": {ID: "untrusted-cert-response-control", Form: "text"},
 	}},
 	{Kind: "ltm/rule", Name: "ltm_rule", Schema: ltmRule, Fields: map[string]Field{
-		"definition":           {ID: "definition", Form: "code"},
+		"definition":           {ID: "code", Form: "code"},
 		"action":               {ID: "action", Form: "text"},
 		"app_service":          {ID: "app-service", Form: "text"},
 		"definition_checksum":  {ID: "definition-checksum", Form: "text"},

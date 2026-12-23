@@ -1,0 +1,23 @@
+[source]
+name = "terraform-fixture"
+origin = "In-process Terraform recovery fixtures only"
+scope = "private"
+layer = "reviewed"
+
+[[capability]]
+id = "sys/iapps-lx-block#activate@fixture"
+operation = "activate"
+kind = "sys/iapps-lx-block"
+driver = "rest"
+route = "route:rest-iapps-lx-block:1"
+version = "99.99.99"
+build = "999.0.0"
+
+[[capability]]
+id = "cm/device-group#sync@terraform-fixture"
+operation = "sync"
+kind = "cm/device-group"
+driver = "tmsh"
+route = "route:tmsh-config-sync:1"
+version = "21.1.0.4"
+build = "0.0.3"

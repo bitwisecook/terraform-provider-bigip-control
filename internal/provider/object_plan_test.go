@@ -1,0 +1,327 @@
+// SPDX-License-Identifier: MIT
+
+package provider
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/bitwisecook/bigip-control-rs/bindings/go/adaptor/native"
+	"github.com/bitwisecook/bigip-control-rs/bindings/go/transport"
+	"github.com/hashicorp/terraform-plugin-framework/providerserver"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
+	tf "github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+)
+
+const poolAddress = "bigipcontrol_ltm_pool.web"
+
+// poolLab is a device with one shared pool, and a journal that each provider
+// process of a test opens again.
+type poolLab struct {
+	*native.FixtureDevice
+	journal string
+	// loseCommit drops the reply of the next commit after its effect.
+	loseCommit atomic.Bool
+}
+
+func newPoolLab(t *testing.T) *poolLab {
+	t.Helper()
+	device, err := native.NewFixturePool("/P/shared", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { device.Close() })
+	return &poolLab{FixtureDevice: device, journal: t.TempDir()}
+}
+
+func (lab *poolLab) factories(t *testing.T) map[string]func() (tfprotov6.ProviderServer, error) {
+	exchange := transport.ExchangeFunc(func(ctx context.Context, request *transport.Request) (*transport.Response, error) {
+		reply, err := lab.Send(ctx, request)
+		if err == nil && request.Method == "PATCH" && strings.HasPrefix(request.Target, "/mgmt/tm/transaction/") &&
+			lab.loseCommit.CompareAndSwap(true, false) {
+			return nil, fmt.Errorf("fixture disconnected after applying the commit")
+		}
+		return reply, err
+	})
+	return map[string]func() (tfprotov6.ProviderServer, error){
+		"bigipcontrol": providerserver.NewProtocol6WithError(&controller{
+			open: func(ctx context.Context, _ configuration) (*client, error) {
+				opened, err := openFixtureClient(ctx, lab.journal, exchange, false)
+				if err == nil {
+					t.Cleanup(func() { opened.adaptor.Close() })
+				}
+				return opened, err
+			},
+		}),
+	}
+}
+
+func (lab *poolLab) config(body string) string {
+	return fmt.Sprintf(`
+provider "bigipcontrol" {
+  endpoint  = "fixture"
+  authority = "edge"
+  username  = "test"
+  journal   = %q
+}
+%s`, lab.journal, body)
+}
+
+func (lab *poolLab) pool(name, fields string) string {
+	return lab.config(fmt.Sprintf(`
+resource "bigipcontrol_ltm_pool" "web" {
+  name = %q
+  accept_irreversible = true
+  %s
+}
+`, name, fields))
+}
+
+func (lab *poolLab) commits(want int) tf.TestCheckFunc {
+	return func(*terraform.State) error {
+		if got := lab.Commits(); got != want {
+			return fmt.Errorf("the device has %d commits, want %d", got, want)
+		}
+		return nil
+	}
+}
+
+// exists checks the device, not the state.
+func (lab *poolLab) exists(t *testing.T, name string, want bool) tf.TestCheckFunc {
+	return func(*terraform.State) error {
+		observed, view, err := fixtureClient(t, t.TempDir(), lab, false).readObject(context.Background(), "ltm/pool", name)
+		if err != nil {
+			return err
+		}
+		if view != nil {
+			view.Close()
+		}
+		if (observed != nil) != want {
+			return fmt.Errorf("%s exists = %v, want %v", name, observed != nil, want)
+		}
+		return nil
+	}
+}
+
+func action(kind plancheck.ResourceActionType) tf.ConfigPlanChecks {
+	return tf.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(poolAddress, kind)}}
+}
+
+func TestReplacementByNameDeletesTheEarlierObject(t *testing.T) {
+	lab := newPoolLab(t)
+	tf.UnitTest(t, tf.TestCase{
+		ProtoV6ProviderFactories: lab.factories(t),
+		Steps: []tf.TestStep{
+			{Config: lab.pool("/P/first", ""), Check: lab.commits(1)},
+			{
+				Config:           lab.pool("/P/second", ""),
+				ConfigPlanChecks: action(plancheck.ResourceActionDestroyBeforeCreate),
+				Check: tf.ComposeAggregateTestCheckFunc(lab.commits(3), lab.exists(t, "/P/first", false), lab.exists(t, "/P/second", true),
+					tf.TestCheckResourceAttr(poolAddress, "id", "edge:/P/second")),
+			},
+			{Config: lab.pool("/P/second", ""), PlanOnly: true},
+			{
+				Config:           lab.pool("/P/third", "lifecycle { create_before_destroy = true }"),
+				ConfigPlanChecks: action(plancheck.ResourceActionCreateBeforeDestroy),
+				Check:            tf.ComposeAggregateTestCheckFunc(lab.commits(5), lab.exists(t, "/P/second", false), lab.exists(t, "/P/third", true)),
+			},
+			{Config: lab.pool("/P/third", ""), PlanOnly: true},
+		},
+	})
+}
+
+// A forced replacement keeps the name, so the create has the same content and
+// the same absent baseline as the first create.
+func TestReplacementWithTheSameNameMakesTheObjectAgain(t *testing.T) {
+	lab := newPoolLab(t)
+	config := func(revision string) string {
+		return lab.pool("/P/first", "lifecycle { replace_triggered_by = [terraform_data.revision] }") +
+			fmt.Sprintf("resource \"terraform_data\" \"revision\" { input = %q }\n", revision)
+	}
+	tf.UnitTest(t, tf.TestCase{
+		ProtoV6ProviderFactories: lab.factories(t),
+		Steps: []tf.TestStep{
+			{Config: config("a"), Check: lab.commits(1)},
+			{
+				Config:           config("b"),
+				ConfigPlanChecks: action(plancheck.ResourceActionDestroyBeforeCreate),
+				Check:            tf.ComposeAggregateTestCheckFunc(lab.commits(3), lab.exists(t, "/P/first", true)),
+			},
+			{Config: config("b"), PlanOnly: true},
+			{Config: config("c"), Check: tf.ComposeAggregateTestCheckFunc(lab.commits(5), lab.exists(t, "/P/first", true))},
+		},
+	})
+}
+
+func TestCreateAfterDestroySendsANewRequest(t *testing.T) {
+	lab := newPoolLab(t)
+	for round := 1; round <= 2; round++ {
+		tf.UnitTest(t, tf.TestCase{
+			ProtoV6ProviderFactories: lab.factories(t),
+			Steps: []tf.TestStep{{Config: lab.pool("/P/first", ""),
+				Check: tf.ComposeAggregateTestCheckFunc(lab.commits(2*round-1), lab.exists(t, "/P/first", true))}},
+		})
+	}
+	if lab.Commits() != 4 {
+		t.Fatalf("two creates and two deletes made %d commits", lab.Commits())
+	}
+}
+
+// Each half of a replacement can lose its reply. The next apply settles the
+// half from the journal and sends only what remains.
+func TestReplacementRecoversEachLostReply(t *testing.T) {
+	lost := regexp.MustCompile("Durable run run-")
+	t.Run("delete", func(t *testing.T) {
+		lab := newPoolLab(t)
+		second := lab.pool("/P/second", "")
+		tf.UnitTest(t, tf.TestCase{
+			ProtoV6ProviderFactories: lab.factories(t),
+			Steps: []tf.TestStep{
+				{Config: lab.pool("/P/first", "")},
+				{Config: second, PreConfig: func() { lab.loseCommit.Store(true) }, ExpectError: lost},
+				{Config: second, Check: tf.ComposeAggregateTestCheckFunc(lab.commits(3),
+					lab.exists(t, "/P/first", false), lab.exists(t, "/P/second", true))},
+				{Config: second, PlanOnly: true},
+			},
+		})
+	})
+	t.Run("create", func(t *testing.T) {
+		lab := newPoolLab(t)
+		config := lab.pool("/P/first", "")
+		tf.UnitTest(t, tf.TestCase{
+			ProtoV6ProviderFactories: lab.factories(t),
+			Steps: []tf.TestStep{
+				{Config: config, PreConfig: func() { lab.loseCommit.Store(true) }, ExpectError: lost},
+				{Config: config, Check: tf.ComposeAggregateTestCheckFunc(lab.commits(1), lab.exists(t, "/P/first", true))},
+				{Config: config, PlanOnly: true},
+			},
+		})
+	})
+}
+
+func TestAnInputFromAnotherResourceIsPreviewedDuringApply(t *testing.T) {
+	lab := newPoolLab(t)
+	config := func(text string) string {
+		return lab.pool("/P/first", "load_balancing_mode = terraform_data.source.output") +
+			fmt.Sprintf("resource \"terraform_data\" \"source\" { input = %q }\n", text)
+	}
+	tf.UnitTest(t, tf.TestCase{
+		ProtoV6ProviderFactories: lab.factories(t),
+		Steps: []tf.TestStep{
+			{
+				Config: config("ratio-member"),
+				ConfigPlanChecks: tf.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectUnknownValue(poolAddress, tfjsonpath.New("preview")),
+				}},
+				Check: tf.ComposeAggregateTestCheckFunc(lab.commits(1), tf.TestCheckResourceAttr(poolAddress, "load_balancing_mode", "ratio-member"),
+					tf.TestMatchResourceAttr(poolAddress, "preview", regexp.MustCompile("ratio-member"))),
+			},
+			{Config: config("least-connections-member"), Check: tf.ComposeAggregateTestCheckFunc(lab.commits(2), tf.TestCheckResourceAttr(poolAddress, "load_balancing_mode", "least-connections-member"))},
+			{Config: config("least-connections-member"), PlanOnly: true},
+		},
+	})
+}
+
+func TestANameFromAnotherResourceIsPreviewedDuringApply(t *testing.T) {
+	lab := newPoolLab(t)
+	config := func(name string) string {
+		return lab.config(fmt.Sprintf(`
+resource "terraform_data" "name" { input = %q }
+resource "bigipcontrol_ltm_pool" "web" {
+  name                = terraform_data.name.output
+  accept_irreversible = true
+}
+`, name))
+	}
+	tf.UnitTest(t, tf.TestCase{
+		ProtoV6ProviderFactories: lab.factories(t),
+		Steps: []tf.TestStep{
+			{Config: config("/P/first"), Check: lab.commits(1)},
+			{Config: config("/P/second"), Check: tf.ComposeAggregateTestCheckFunc(lab.commits(3),
+				lab.exists(t, "/P/first", false), lab.exists(t, "/P/second", true))},
+			{Config: config("/P/shared"), ExpectError: regexp.MustCompile("Import it into Terraform"), Check: lab.commits(3)},
+		},
+	})
+}
+
+// An attribute that leaves the configuration goes back to its default. An
+// attribute that was never configured keeps the value of the device.
+func TestARemovedAttributeGoesBackToItsDefault(t *testing.T) {
+	lab := newPoolLab(t)
+	mode := func(want string) tf.TestCheckFunc {
+		return func(*terraform.State) error {
+			observed, view, err := fixtureClient(t, t.TempDir(), lab, false).readObject(context.Background(), "ltm/pool", "/P/first")
+			if err != nil {
+				return err
+			}
+			defer view.Close()
+			value, _ := observed.Field("load-balancing-mode")
+			if got, _ := value.Value.Text(); got != want {
+				return fmt.Errorf("the device has the mode %q, want %q", got, want)
+			}
+			return nil
+		}
+	}
+	change := func() {
+		ctx := context.Background()
+		device, err := fixtureClient(t, t.TempDir(), lab, false).adaptor.Device("edge")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer device.Close()
+		tx, err := device.Transaction("")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Close()
+		err = tx.Set(native.Key{Kind: "ltm/pool", Name: "/P/first"}, []string{"load-balancing-mode"}, native.Text("least-connections-member"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		outcome, err := tx.Commit(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		outcome.Close()
+	}
+	tf.UnitTest(t, tf.TestCase{
+		ProtoV6ProviderFactories: lab.factories(t),
+		Steps: []tf.TestStep{
+			{Config: lab.pool("/P/first", `load_balancing_mode = "ratio-member"`), Check: mode("ratio-member")},
+			{Config: lab.pool("/P/first", ""), Check: mode("round-robin")},
+			{Config: lab.pool("/P/first", ""), PlanOnly: true},
+			{Config: lab.pool("/P/first", ""), PreConfig: change, Check: mode("least-connections-member")},
+			{Config: lab.pool("/P/first", ""), PlanOnly: true},
+		},
+	})
+}
+
+func TestAnIrreversibleLayerNeedsKnownInputs(t *testing.T) {
+	lab := newPoolLab(t)
+	config := func(accept bool) string {
+		return lab.config(fmt.Sprintf(`
+resource "terraform_data" "document" { input = %q }
+resource "bigipcontrol_workload" "checkout" {
+  name                = "checkout"
+  placement           = { edge = "edge" }
+  document            = terraform_data.document.output
+  accept_irreversible = %v
+}
+`, application, accept))
+	}
+	tf.UnitTest(t, tf.TestCase{
+		ProtoV6ProviderFactories: lab.factories(t),
+		Steps: []tf.TestStep{
+			{Config: config(true), ExpectError: regexp.MustCompile("accept_irreversible needs a preview")},
+			{Config: config(false), Check: tf.ComposeAggregateTestCheckFunc(lab.commits(1), lab.exists(t, "/P/backend", true))},
+			{Config: config(false), PlanOnly: true},
+		},
+	})
+}
