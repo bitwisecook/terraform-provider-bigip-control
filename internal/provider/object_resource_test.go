@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/bitwisecook/bigip-control-rs/bindings/go/adaptor/native"
+	"github.com/bitwisecook/bigip-control-rs/bindings/go/transport"
 	catalogue "github.com/bitwisecook/terraform-provider-bigip-control/internal/schema"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
@@ -111,6 +112,34 @@ func TestAnExternalDataGroupIsNotReplacedUnderItsName(t *testing.T) {
 	for _, allowed := range [][3]string{{"ltm/data-group/external", "/P/hosts", "/P/hosts_v2"}, {"ltm/pool", "/P/web", "/P/web"}} {
 		if err := refuseReplacement(allowed[0], allowed[1], allowed[2]); err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+// The catalogue calls the field `default-pool`; `pool` is its name on the device.
+func TestTheDefaultPoolChangesWithAndWithoutAnEarlierOne(t *testing.T) {
+	for _, earlier := range []string{`,"pool":"/P/web"`, ""} {
+		exchange := transport.ExchangeFunc(func(_ context.Context, req *transport.Request) (*transport.Response, error) {
+			if path, _, _ := strings.Cut(req.Target, "?"); req.Method == "GET" && path == "/mgmt/tm/ltm/virtual/~P~vs" {
+				return &transport.Response{Status: 200, Body: []byte(`{"destination":"/P/10.0.0.10:443","fullPath":"/P/vs","generation":10,"ipProtocol":"tcp","name":"vs"` + earlier + `}`)}, nil
+			}
+			return &transport.Response{Status: 404, Body: []byte(`{"code":404,"message":"absent"}`)}, nil
+		})
+		r := &objectResource{client: fixtureClient(t, t.TempDir(), exchange, false)}
+		for _, spec := range catalogue.Resources {
+			if spec.Kind == "ltm/virtual" {
+				r.spec = spec
+			}
+		}
+		imported := resource.ImportStateResponse{State: tfsdk.State{Schema: r.schema()}}
+		r.ImportState(context.Background(), resource.ImportStateRequest{ID: "/P/vs"}, &imported)
+		if imported.Diagnostics.HasError() {
+			t.Fatal(imported.Diagnostics)
+		}
+		edits := objectConfig{fields: map[string]native.Value{r.spec.Fields["default_pool"].ID: native.Text("/P/other")}, managed: []string{"default-pool"}}
+		proposed, changed, err := r.draft(context.Background(), input{Name: "/P/vs", Engine: "object"}, false, false, edits)
+		if err != nil || !changed || !strings.Contains(proposed.Preview, "/P/other") {
+			t.Fatalf("earlier pool %q: changed = %v, error = %v", earlier, changed, err)
 		}
 	}
 }
