@@ -1,4 +1,4 @@
-# terraform-provider-bigipcontrol
+# terraform-provider-bigip-control
 
 A Terraform provider for BIG-IP over the Go binding of bigip-control-rs. It is not the provider that F5 publishes.
 
@@ -9,7 +9,7 @@ The object schemas are generated from the catalogue: `bigip-control-generate ter
 `internal/schema/zz_*.go` come from the catalogue. Make them again, or check them, from bigip-control-rs:
 
 ```bash
-cargo run -p bigip-control-generator --bin bigip-control-generate -- terraform ../terraform-provider-bigipcontrol [--check]
+cargo run -p bigip-control-generator --bin bigip-control-generate -- terraform ../terraform-provider-bigip-control [--check]
 ```
 
 ## Build
@@ -110,11 +110,15 @@ Use a new request ID for a later reviewed revision. Removing the
 resource releases Terraform state.
 
 
+The provider is `bitwisecook/bigip-control`, and its resource types start with
+`bigipcontrol_`. So use the local name `bigipcontrol`, as here. Without a
+`required_providers` block, Terraform looks for another provider.
+
 ```hcl
 terraform {
   required_providers {
     bigipcontrol = {
-      source = "bitwisecook/bigipcontrol"
+      source = "bitwisecook/bigip-control"
     }
   }
 }
@@ -471,6 +475,18 @@ of a DNS server, the members of a DNS pool and the pools of a wide IP.
 Terraform manages the attributes in the configuration. An attribute that was
 never configured keeps the value of the device. When you remove an attribute
 from the configuration, the next apply sets it back to its default.
+
+### State from an earlier build
+
+Builds before the first release had the address `bitwisecook/bigipcontrol`. Change
+`source` in the configuration, and then the address in each state, once:
+
+```bash
+terraform state replace-provider bitwisecook/bigipcontrol bitwisecook/bigip-control
+```
+
+The resource types and the journal do not change. Make a new plan, because Terraform
+refuses a plan that it saved before the change.
 
 ### Replacement
 

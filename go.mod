@@ -1,4 +1,4 @@
-module github.com/bitwisecook/terraform-provider-bigipcontrol
+module github.com/bitwisecook/terraform-provider-bigip-control
 
 go 1.25.8
 

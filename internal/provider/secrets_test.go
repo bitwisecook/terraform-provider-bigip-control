@@ -43,7 +43,7 @@ func TestMain(m *testing.M) {
 		os.Exit(m.Run())
 	}
 	err := providerserver.Serve(context.Background(), New,
-		providerserver.ServeOpts{Address: "registry.terraform.io/bitwisecook/bigipcontrol"})
+		providerserver.ServeOpts{Address: "registry.terraform.io/bitwisecook/bigip-control"})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -88,17 +88,17 @@ func newCommandLine(t *testing.T, device http.HandlerFunc, secrets map[string]st
 		t.Fatal(err)
 	}
 	plugins := t.TempDir()
-	if err := os.Symlink(self, filepath.Join(plugins, "terraform-provider-bigipcontrol")); err != nil {
+	if err := os.Symlink(self, filepath.Join(plugins, "terraform-provider-bigip-control")); err != nil {
 		t.Fatal(err)
 	}
 	line.write("terraform.rc", fmt.Sprintf(`provider_installation {
-  dev_overrides { "bitwisecook/bigipcontrol" = %q }
+  dev_overrides { "bitwisecook/bigip-control" = %q }
   direct {}
 }`, plugins))
 	line.write("main.tf", fmt.Sprintf(`
 terraform {
   required_providers {
-    bigipcontrol = { source = "bitwisecook/bigipcontrol" }
+    bigipcontrol = { source = "bitwisecook/bigip-control" }
   }
 }
 provider "bigipcontrol" {

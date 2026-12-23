@@ -10,7 +10,7 @@ version=${1:?the version, such as 0.1.0}
 cd "$here"
 export GOWORK="$here/build/go.work" CGO_ENABLED=1 CGO_LDFLAGS="-L$here/build/release"
 platform="$(go env GOOS)_$(go env GOARCH)"
-name="terraform-provider-bigipcontrol"
+name="terraform-provider-bigip-control"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 binary="$work/${name}_v$version"

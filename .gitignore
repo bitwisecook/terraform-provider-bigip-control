@@ -1,5 +1,5 @@
 /build/
 /dist/
-/terraform-provider-bigipcontrol
+/terraform-provider-bigip-control
 *.tfstate*
 .terraform/

@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/bitwisecook/bigip-control-rs/bindings/go/adaptor/native"
-	catalogue "github.com/bitwisecook/terraform-provider-bigipcontrol/internal/schema"
+	catalogue "github.com/bitwisecook/terraform-provider-bigip-control/internal/schema"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-framework/resource"

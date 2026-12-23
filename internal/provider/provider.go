@@ -10,7 +10,7 @@ import (
 
 	"github.com/bitwisecook/bigip-control-rs/bindings/go/adaptor/native"
 	"github.com/bitwisecook/bigip-control-rs/bindings/go/secret"
-	catalogue "github.com/bitwisecook/terraform-provider-bigipcontrol/internal/schema"
+	catalogue "github.com/bitwisecook/terraform-provider-bigip-control/internal/schema"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
