@@ -75,6 +75,54 @@ func asmPolicy() schema.Schema {
 				Computed:    true,
 				Description: "Changes not applied.",
 			},
+			"enforcement_readiness_period": schema.Int64Attribute{
+				Optional:    true,
+				Description: "Enforcement readiness period, in days.",
+			},
+			"mask_credit_card_numbers_in_request": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Mask credit card numbers in the request log.",
+			},
+			"path_parameter_handling": schema.StringAttribute{
+				Optional:    true,
+				Description: "Handling of path parameters.",
+			},
+			"trigger_asm_irule_event": schema.StringAttribute{
+				Optional:    true,
+				Description: "Trigger WAF iRule events.",
+			},
+			"trust_xff": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Trust the XFF header.",
+			},
+			"enable_event_correlation": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Event correlation.",
+			},
+			"maximum_cookie_header_length": schema.StringAttribute{
+				Optional:    true,
+				Description: "Maximum cookie header length.",
+			},
+			"maximum_http_header_length": schema.StringAttribute{
+				Optional:    true,
+				Description: "Maximum HTTP header length.",
+			},
+			"fully_automatic_learning": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Fully automatic policy building.",
+			},
+			"learning_mode": schema.StringAttribute{
+				Optional:    true,
+				Description: "Learning mode.",
+			},
+			"minimum_accuracy_for_auto_added_signatures": schema.StringAttribute{
+				Optional:    true,
+				Description: "Minimum accuracy of signatures that are added automatically.",
+			},
+			"signature_staging": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Signature staging.",
+			},
 		},
 		Blocks: map[string]schema.Block{
 			"urls": schema.SetNestedBlock{

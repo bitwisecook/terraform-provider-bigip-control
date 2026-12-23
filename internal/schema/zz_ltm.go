@@ -112,6 +112,48 @@ func ltmCipherRule() schema.Schema {
 	}
 }
 
+// ltmDataGroupExternal is the schema of `ltm/data-group/external`.
+func ltmDataGroupExternal() schema.Schema {
+	return schema.Schema{
+		Version:     1,
+		Description: "ltm/data-group/external.",
+		Attributes: map[string]schema.Attribute{
+			"id": schema.StringAttribute{
+				Computed:      true,
+				Description:   "The key of the object: its authority and full path.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"name": schema.StringAttribute{
+				Required:      true,
+				Description:   "The full path of the object, such as /Common/web.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"external_file_name": schema.StringAttribute{
+				Optional:    true,
+				Description: "File.",
+			},
+			"app_service": schema.StringAttribute{
+				Optional:    true,
+				Description: "app-service.",
+			},
+			"description": schema.StringAttribute{
+				Optional:    true,
+				Description: "description.",
+			},
+			"tm_partition": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "tm-partition.",
+				Default:     stringdefault.StaticString("Common"),
+			},
+			"type": schema.StringAttribute{
+				Optional:    true,
+				Description: "type.",
+			},
+		},
+	}
+}
+
 // ltmNode is the schema of `ltm/node`.
 func ltmNode() schema.Schema {
 	return schema.Schema{
@@ -475,6 +517,10 @@ func ltmProfileClientSsl() schema.Schema {
 				Description:   "The full path of the object, such as /Common/web.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
+			"cert": schema.StringAttribute{
+				Optional:    true,
+				Description: "Certificate.",
+			},
 			"defaults_from": schema.StringAttribute{
 				Optional:    true,
 				Description: "Parent profile.",
@@ -482,6 +528,14 @@ func ltmProfileClientSsl() schema.Schema {
 			"cipher_group": schema.StringAttribute{
 				Optional:    true,
 				Description: "Cipher group.",
+			},
+			"key": schema.StringAttribute{
+				Optional:    true,
+				Description: "Key.",
+			},
+			"chain": schema.StringAttribute{
+				Optional:    true,
+				Description: "Chain.",
 			},
 			"ciphers": schema.StringAttribute{
 				Optional:    true,
@@ -543,10 +597,6 @@ func ltmProfileClientSsl() schema.Schema {
 				Optional:    true,
 				Description: "cache-timeout.",
 			},
-			"cert": schema.StringAttribute{
-				Optional:    true,
-				Description: "cert.",
-			},
 			"cert_extension_includes": schema.StringAttribute{
 				Optional:    true,
 				Description: "cert-extension-includes.",
@@ -562,10 +612,6 @@ func ltmProfileClientSsl() schema.Schema {
 				Computed:    true,
 				Description: "cert-lookup-by-ipaddr-port.",
 				Default:     stringdefault.StaticString("disabled"),
-			},
-			"chain": schema.StringAttribute{
-				Optional:    true,
-				Description: "chain.",
 			},
 			"client_cert_ca": schema.StringAttribute{
 				Optional:    true,
@@ -616,10 +662,6 @@ func ltmProfileClientSsl() schema.Schema {
 				Computed:    true,
 				Description: "inherit-certkeychain.",
 				Default:     stringdefault.StaticString("false"),
-			},
-			"key": schema.StringAttribute{
-				Optional:    true,
-				Description: "key.",
 			},
 			"max_active_handshakes": schema.StringAttribute{
 				Optional:    true,
@@ -817,6 +859,10 @@ func ltmProfileServerSsl() schema.Schema {
 				Description:   "The full path of the object, such as /Common/web.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
+			"cert": schema.StringAttribute{
+				Optional:    true,
+				Description: "Certificate.",
+			},
 			"defaults_from": schema.StringAttribute{
 				Optional:    true,
 				Description: "Parent profile.",
@@ -824,6 +870,14 @@ func ltmProfileServerSsl() schema.Schema {
 			"cipher_group": schema.StringAttribute{
 				Optional:    true,
 				Description: "Cipher group.",
+			},
+			"key": schema.StringAttribute{
+				Optional:    true,
+				Description: "Key.",
+			},
+			"chain": schema.StringAttribute{
+				Optional:    true,
+				Description: "Chain.",
 			},
 			"ciphers": schema.StringAttribute{
 				Optional:    true,
@@ -881,14 +935,6 @@ func ltmProfileServerSsl() schema.Schema {
 				Optional:    true,
 				Description: "cache-timeout.",
 			},
-			"cert": schema.StringAttribute{
-				Optional:    true,
-				Description: "cert.",
-			},
-			"chain": schema.StringAttribute{
-				Optional:    true,
-				Description: "chain.",
-			},
 			"crl_file": schema.StringAttribute{
 				Optional:    true,
 				Description: "crl-file.",
@@ -912,10 +958,6 @@ func ltmProfileServerSsl() schema.Schema {
 			"handshake_timeout": schema.StringAttribute{
 				Optional:    true,
 				Description: "handshake-timeout.",
-			},
-			"key": schema.StringAttribute{
-				Optional:    true,
-				Description: "key.",
 			},
 			"max_active_handshakes": schema.StringAttribute{
 				Optional:    true,
