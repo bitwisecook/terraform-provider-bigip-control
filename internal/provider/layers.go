@@ -807,6 +807,9 @@ func (r *layer) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, 
 		resp.Diagnostics.AddError("Preview BIG-IP resource", err.Error())
 		return
 	}
+	if changed {
+		showIrreversible(reviewed.Preview, r.kind+" "+in.Name, &resp.Diagnostics)
+	}
 	if r.kind == "workload" {
 		block := types.StringNull()
 		if in.createsLX() {

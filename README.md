@@ -148,6 +148,11 @@ immutable declaration. This keeps the declaration values out of Terraform plans 
 state. A DO revision identifies one deployment by this resource. Change the version
 when the declaration changes.
 
+The plan warns of each effect that cannot be undone, for this and for each other
+resource. Read the warnings before you approve the plan. `terraform apply
+-auto-approve` accepts them unread, so do not use it for DO without a reviewed,
+saved plan.
+
 **DO can delete objects that the declaration does not name.** DO goes back to the
 configuration that it recorded at its first deployment, so it can delete a VLAN,
 self IP or route in Common that another tool added later, and reset the level of a module. The preview

@@ -208,14 +208,14 @@ func (r *workloadStageResource) ModifyPlan(ctx context.Context, req resource.Mod
 	resp.Diagnostics.Append(resp.Plan.Set(ctx, plan)...)
 }
 
-func readStageApproval(raw []byte, acceptIrreversible bool) (string, error) {
+func readStageApproval(raw []byte, acceptIrreversible bool, diags *diag.Diagnostics) (string, error) {
 	var review struct {
 		Approval     string `json:"approval"`
 		Participants []struct {
 			Name    string `json:"name"`
 			Preview struct {
-				Blockers     []string          `json:"blockers"`
-				Irreversible []json.RawMessage `json:"irreversible"`
+				Blockers     []string           `json:"blockers"`
+				Irreversible []irreversibleNote `json:"irreversible"`
 			} `json:"preview"`
 		} `json:"participants"`
 	}
@@ -230,8 +230,11 @@ func readStageApproval(raw []byte, acceptIrreversible bool) (string, error) {
 			return "", fmt.Errorf("%s: %s", participant.Name, strings.Join(participant.Preview.Blockers, ", "))
 		}
 		if len(participant.Preview.Irreversible) != 0 && !acceptIrreversible {
-			return "", fmt.Errorf("%s has irreversible steps. Set accept_irreversible to approve them", participant.Name)
+			return "", fmt.Errorf("%s has irreversible steps. Set accept_irreversible to approve them:\n%s",
+				participant.Name, listNotes(participant.Preview.Irreversible))
 		}
+		// The preview attribute is sensitive, so the plan does not show it.
+		warnIrreversible(participant.Preview.Irreversible, "workload stage on "+participant.Name, diags)
 	}
 	return review.Approval, nil
 }

@@ -13,6 +13,7 @@ import (
 
 	"github.com/bitwisecook/bigip-control-rs/bindings/go/adaptor/native"
 	"github.com/bitwisecook/bigip-control-rs/bindings/go/transport"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	tf "github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -173,6 +174,11 @@ func TestOnboardingPreviewsNativeProvisioningAndDOWithoutEffects(t *testing.T) {
 		}
 		if strings.Contains(string(planned.Stored), "fixture-private-license") || strings.Contains(planned.Preview, "fixture-private-license") {
 			t.Fatal("the DO license escaped the protected document")
+		}
+		var shown diag.Diagnostics
+		showIrreversible(planned.Preview, "onboarding "+example.Name, &shown)
+		if shown.WarningsCount() != 1 || !strings.Contains(shown[0].Detail(), "restart services") {
+			t.Fatalf("the plan does not warn of the irreversible effects: %v", shown)
 		}
 	}
 }

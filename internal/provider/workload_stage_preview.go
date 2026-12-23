@@ -91,7 +91,7 @@ func (r *workloadStagePreviewReader) Read(ctx context.Context, req datasource.Re
 	if status == nil {
 		preview, err = stage.Preview(ctx)
 		if err == nil {
-			approval, err = readStageApproval(preview, options.AcceptIrreversible)
+			approval, err = readStageApproval(preview, options.AcceptIrreversible, &resp.Diagnostics)
 		}
 	} else {
 		if status.State == "aborted" || status.State == "partial" {
