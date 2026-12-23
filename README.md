@@ -374,6 +374,31 @@ explicitly configured scalar fields. Its create, update and destroy use the core
 transaction preview and enforce the device's qualified capabilities. Nested
 entry creation and removal require additional codec support.
 
+### DNS objects
+
+DNS servers, DNS pools and wide IPs have no resource of their own. Create them,
+with their plain fields, in the native `document` of a `bigipcontrol_workload`:
+
+```yaml
+version: 1
+application: checkout-dns
+owner: payments
+components:
+  answers:
+    kind: gtm/pool/a
+    role: dns
+    name: /Common/checkout
+    spec: {ttl: 30}
+  site:
+    kind: gtm/wideip/a
+    role: dns
+    name: /Common/www.example.com
+    spec: {description: Checkout}
+```
+
+A document does not yet hold the entries of these objects: the virtual servers
+of a DNS server, the members of a DNS pool and the pools of a wide IP.
+
 ### Attributes that Terraform manages
 
 Terraform manages the attributes in the configuration. An attribute that was
