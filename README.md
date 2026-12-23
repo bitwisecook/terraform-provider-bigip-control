@@ -157,24 +157,27 @@ resource. Read the warnings before you approve the plan. `terraform apply
 -auto-approve` accepts them unread, so do not use it for DO without a reviewed,
 saved plan.
 
-**DO can delete VLANs, self IPs and routes in Common that the declaration does not
-name.** A declaration that names one VLAN or one self IP deletes all the others. This
-includes objects that DO recorded at its first deployment and that nobody changed. A
-declaration that names none can delete those that another tool added after that
-deployment. The plan names each such object in its warning, or says that the effects are
-unknown. The warning does not stop the plan.
+**DO can delete objects and turn off modules that the declaration does not name.** If the
+declaration names one object of a class, such as one VLAN, DO deletes the others of that
+class in Common, also those that it recorded at its first deployment. If it has a
+`Provision` class, DO turns off each module that the class leaves out, which restarts
+services. For a class that the declaration does not name, DO puts back its record, so it
+can delete what another tool added later.
 
-**The plan does not name each module that DO turns off.** If the declaration has a
-`Provision` class, DO sets each module that the class leaves out to `none`. This restarts
-services and can stop traffic. The plan also does not compare other classes, such as
-trunks and tunnels.
+The plan warns of these effects:
+
+- It names each VLAN, self IP, route, tunnel and SNMP community that DO would delete, and
+  each module that DO would change.
+- For other classes with named objects, such as trunks, it says that a delete is possible.
+  Nobody has tested these classes.
+- It says so if DO's record or its inspection of the device cannot be read. Then the list
+  is not complete.
+
+A warning does not stop the plan. Name in the declaration each object and module that must
+stay, with its present values, also if the plan has no such warning.
 
 A deployment that DO rolls back also interrupts traffic for some seconds, because DO
 deletes the VLANs and self IPs before it makes them again.
-
-Before each deployment, list the VLANs, self IPs, routes and module levels of the
-device. Name in the declaration each one that must stay, with its present values. A
-preview with no such warning does not mean that they are safe.
 
 An expired password for the configured username can be replaced over verified
 HTTPS with the onboarding engine `first_contact`. Put the expired password in

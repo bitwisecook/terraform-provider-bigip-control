@@ -116,6 +116,8 @@ func TestWorkloadRecoversALostReplyAcrossProviderInstances(t *testing.T) {
 
 func TestOnboardingPreviewsNativeProvisioningAndDOWithoutEffects(t *testing.T) {
 	ctx := context.Background()
+	t.Setenv("FIXTURE_DO_MODULES", `{"class":"Device","schemaVersion":"1.9.0","async":true,
+		"Common":{"class":"Tenant","modules":{"class":"Provision","ltm":"minimum"}}}`)
 	t.Setenv("FIXTURE_DO", `{"class":"Device","schemaVersion":"1.9.0","async":true,
 		"Common":{"class":"Tenant","license":{"class":"License","regKey":"fixture-private-license"}}}`)
 	exchange := transport.ExchangeFunc(func(_ context.Context, request *transport.Request) (*transport.Response, error) {
@@ -156,12 +158,14 @@ func TestOnboardingPreviewsNativeProvisioningAndDOWithoutEffects(t *testing.T) {
 				"declaration":{"class":"Device","schemaVersion":"1.9.0","Common":{"class":"Tenant"}}}}]`
 		// Another tool made the VLAN "later" after DO recorded the device.
 		case request.Method == "GET" && request.Target == do+"/config":
-			body = `[{"Common":{"VLAN":{"first":{"name":"first"}},"Provision":{"ltm":"minimum"}}}]`
+			body = `[{"Common":{"VLAN":{"first":{"name":"first"}},"Provision":{"ltm":"minimum","gtm":"nominal"}}}]`
 		case request.Method == "GET" && request.Target == "/mgmt/tm/net/vlan":
 			body = `{"items":[{"name":"first","partition":"Common"},{"name":"later","partition":"Common"}]}`
 		case request.Method == "GET" && (request.Target == "/mgmt/tm/net/self" || request.Target == "/mgmt/tm/net/route" ||
-			request.Target == "/mgmt/tm/sys/provision"):
+			request.Target == "/mgmt/tm/net/tunnels/tunnel"):
 			body = `{"items":[]}`
+		case request.Method == "GET" && request.Target == "/mgmt/tm/sys/provision":
+			body = `{"items":[{"name":"ltm","level":"minimum"},{"name":"gtm","level":"nominal"}]}`
 		default:
 			t.Errorf("unexpected baseline request %s %s", request.Method, request.Target)
 			return nil, fmt.Errorf("unexpected fixture request")
@@ -175,6 +179,7 @@ func TestOnboardingPreviewsNativeProvisioningAndDOWithoutEffects(t *testing.T) {
 	}{
 		{input{Name: "module", Engine: "native", Module: "ltm", Level: "nominal"}, "sys/provision"},
 		{input{Name: "declaration", Engine: "do", Environment: "FIXTURE_DO", Version: "v1"}, "device.DO.License"},
+		{input{Name: "modules", Engine: "do", Environment: "FIXTURE_DO_MODULES", Version: "v1"}, "device.DO.Provision"},
 	} {
 		planned, changed, err := r.plan(ctx, example.input)
 		if err != nil || !changed || !strings.Contains(planned.Preview, example.footprint) {
@@ -190,6 +195,9 @@ func TestOnboardingPreviewsNativeProvisioningAndDOWithoutEffects(t *testing.T) {
 		}
 		if named := strings.Contains(shown[0].Detail(), "remove VLAN /Common/later"); named != (example.Engine == "do") {
 			t.Fatalf("the plan must name the VLAN that DO deletes: %v", shown)
+		}
+		if named := strings.Contains(shown[0].Detail(), "change module gtm from nominal to none"); named != (example.Name == "modules") {
+			t.Fatalf("the plan must name the module that DO turns off: %v", shown)
 		}
 	}
 }
