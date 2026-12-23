@@ -59,38 +59,41 @@ func TestTerraformPreviewsClassicIAppLifecycle(t *testing.T) {
 	}
 	defer adaptor.Close()
 	opened := &client{adaptor: adaptor, authority: "edge", endpoint: "fixture", journal: journal, audit: "always"}
-	r := &layer{kind: "workload", client: opened}
-	in := input{Name: "shop", Engine: "iapp", Owner: "payments", Irreversible: true, IApp: &iappInput{
-		Name: "/P/shop", Template: "/P/web", Generation: 5, Environment: "SHOP_CONFIG", Version: "r1",
-	}}
-	proposal, changed, err := r.plan(ctx, in)
-	if err != nil || !changed || !strings.Contains(proposal.Preview, "/P/shop.app") ||
-		!strings.Contains(string(proposal.Stored), "SHOP_CONFIG") ||
-		strings.Contains(string(proposal.Stored), "private-iapp-fixture") {
-		t.Fatalf("classic iApp preview = %+v, changed = %v, error = %v", proposal, changed, err)
-	}
+	if syntheticRecords {
+		r := &layer{kind: "workload", client: opened}
+		in := input{Name: "shop", Engine: "iapp", Owner: "payments", Irreversible: true, IApp: &iappInput{
+			Name: "/P/shop", Template: "/P/web", Generation: 5, Environment: "SHOP_CONFIG", Version: "r1",
+		}}
+		proposal, changed, err := r.plan(ctx, in)
+		if err != nil || !changed || !strings.Contains(proposal.Preview, "/P/shop.app") ||
+			!strings.Contains(string(proposal.Stored), "SHOP_CONFIG") ||
+			strings.Contains(string(proposal.Stored), "private-iapp-fixture") {
+			t.Fatalf("classic iApp preview = %+v, changed = %v, error = %v", proposal, changed, err)
+		}
 
-	retirement := input{Name: "shop", Engine: "iapp", Owner: "payments", Irreversible: true,
-		IAppAction: "retire", IApp: &iappInput{Name: "/P/shop"}}
-	if _, changed, err := r.plan(ctx, retirement); err != nil || changed {
-		t.Fatalf("already retired: changed %v, error %v", changed, err)
-	}
-	exists.Store(true)
-	update := in
-	update.IAppAction = "reconfigure"
-	updatePreview, changed, err := r.plan(ctx, update)
-	if err != nil || !changed || !strings.Contains(string(updatePreview.Stored), "PATCH") ||
-		strings.Contains(string(updatePreview.Stored), "private-iapp-fixture") {
-		t.Fatalf("reconfiguration preview = %+v, changed = %v, error = %v", updatePreview, changed, err)
-	}
-	if updatePreview.Request == proposal.Request {
-		t.Fatal("creation and reconfiguration must have distinct requests")
-	}
-	retirePreview, changed, err := r.plan(ctx, retirement)
-	if err != nil || !changed || !strings.Contains(retirePreview.Preview, "/P/shop.app") ||
-		!strings.Contains(string(retirePreview.Stored), "DELETE") ||
-		strings.Contains(string(retirePreview.Stored), "private-iapp-fixture") {
-		t.Fatalf("retirement preview = %+v, changed = %v, error = %v", retirePreview, changed, err)
+		retirement := input{Name: "shop", Engine: "iapp", Owner: "payments", Irreversible: true,
+			IAppAction: "retire", IApp: &iappInput{Name: "/P/shop"}}
+		if _, changed, err := r.plan(ctx, retirement); err != nil || changed {
+			t.Fatalf("already retired: changed %v, error %v", changed, err)
+		}
+		exists.Store(true)
+		update := in
+		update.IAppAction = "reconfigure"
+		updatePreview, changed, err := r.plan(ctx, update)
+		if err != nil || !changed || !strings.Contains(string(updatePreview.Stored), "PATCH") ||
+			strings.Contains(string(updatePreview.Stored), "private-iapp-fixture") {
+			t.Fatalf("reconfiguration preview = %+v, changed = %v, error = %v", updatePreview, changed, err)
+		}
+		if updatePreview.Request == proposal.Request {
+			t.Fatal("creation and reconfiguration must have distinct requests")
+		}
+		retirePreview, changed, err := r.plan(ctx, retirement)
+		if err != nil || !changed || !strings.Contains(retirePreview.Preview, "/P/shop.app") ||
+			!strings.Contains(string(retirePreview.Stored), "DELETE") ||
+			strings.Contains(string(retirePreview.Stored), "private-iapp-fixture") {
+			t.Fatalf("retirement preview = %+v, changed = %v, error = %v", retirePreview, changed, err)
+		}
+		return
 	}
 	config := fmt.Sprintf(`
 provider "bigipcontrol" {

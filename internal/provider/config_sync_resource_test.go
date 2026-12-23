@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"regexp"
 	"strings"
 	"sync/atomic"
@@ -34,7 +33,7 @@ func TestTerraformConfigSyncRequiresAQualifiedWriterBeforePush(t *testing.T) {
 }
 
 func TestTerraformConfigSyncRecoversALostReplyWithoutResending(t *testing.T) {
-	if os.Getenv("BIGIP_CONFIG_SYNC_FIXTURE_CAPABILITY") == "" {
+	if !syntheticRecords {
 		t.Skip("requires private ConfigSync fixture capability")
 	}
 	testConfigSyncResource(t, "21.1.0.4", false, 1,

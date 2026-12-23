@@ -61,12 +61,15 @@ func TestTerraformPreviewsManagementListsWithoutSubmittingAnUnqualifiedChange(t 
 		report.NameServers == nil || len(report.NameServers) != 0 {
 		t.Fatalf("unexpected management settings %+v, error %v", report, err)
 	}
-	host := &layer{kind: "onboarding", client: opened}
-	clear := []string{}
-	review, changed, err := host.plan(ctx, input{Name: "edge-dns", Engine: "dns", Network: &networkInput{Search: &clear}})
-	if err != nil || !changed || !strings.Contains(review.Preview, "device.management.dns.search") ||
-		!strings.Contains(review.Preview, "old.example") {
-		t.Fatalf("management preview = %+v, changed = %v, error = %v", review, changed, err)
+	if syntheticRecords {
+		host := &layer{kind: "onboarding", client: opened}
+		clear := []string{}
+		review, changed, err := host.plan(ctx, input{Name: "edge-dns", Engine: "dns", Network: &networkInput{Search: &clear}})
+		if err != nil || !changed || !strings.Contains(review.Preview, "device.management.dns.search") ||
+			!strings.Contains(review.Preview, "old.example") {
+			t.Fatalf("management preview = %+v, changed = %v, error = %v", review, changed, err)
+		}
+		return
 	}
 
 	provider := fmt.Sprintf(`

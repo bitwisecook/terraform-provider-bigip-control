@@ -469,6 +469,88 @@ func (r *objectResource) Read(ctx context.Context, req resource.ReadRequest, res
 	}
 	defer view.Close()
 	r.refresh(ctx, &resp.State, state, observed, false, &resp.Diagnostics)
+	if !resp.Diagnostics.HasError() {
+		r.keepSpelling(ctx, &resp.State, state, observed, &resp.Diagnostics)
+	}
+}
+
+// keepSpelling keeps the text that the configuration gave when the device
+// writes the same value in another way, such as 192.0.2.10:443 for
+// /Common/192.0.2.10:443, or no value for none. Terraform compares the text, so it would plan a change
+// with no effect each time, or a replacement. The library compares the values.
+func (r *objectResource) keepSpelling(ctx context.Context, state *tfsdk.State, previous types.Object,
+	observed *native.Observation, diags *diag.Diagnostics) {
+	var current types.Object
+	diags.Append(state.Get(ctx, &current)...)
+	if diags.HasError() {
+		return
+	}
+	attributes := r.spec.Schema().Attributes
+	kept := make(map[string]attr.Value)
+	for name, field := range r.spec.Fields {
+		before, after := previous.Attributes()[name], current.Attributes()[name]
+		if field.Kind == "" && hasValue(before) && after != nil && !before.Equal(after) {
+			kept[name] = before
+		}
+	}
+	fields, managed, _, err := editFields(r.spec.Fields, attributes, kept, kept)
+	if err != nil || len(fields) == 0 {
+		return
+	}
+	different, err := r.differences(ctx, observed, objectConfig{fields: fields, managed: managed})
+	if err != nil {
+		// The value of the device stays, and the plan shows the difference.
+		return
+	}
+	for name, value := range kept {
+		if _, compared := fields[r.spec.Fields[name].ID]; compared && !different[r.spec.Fields[name].ID] {
+			diags.Append(state.SetAttribute(ctx, path.Root(name), value)...)
+		}
+	}
+}
+
+// differences names the fields whose configured value is not that of the device.
+func (r *objectResource) differences(ctx context.Context, observed *native.Observation, config objectConfig) (map[string]bool, error) {
+	device, err := r.client.adaptor.Device(r.client.authority)
+	if err != nil {
+		return nil, err
+	}
+	defer device.Close()
+	tx, err := device.Transaction("")
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Close()
+	if err := config.draft(tx, observed.Key(), observed); err != nil {
+		return nil, err
+	}
+	if err := tx.Load(ctx); err != nil {
+		return nil, err
+	}
+	preview, err := tx.Preview()
+	if err != nil {
+		return nil, err
+	}
+	var review struct {
+		Differences []struct {
+			Path           []string
+			Classification string
+		}
+	}
+	if err := json.Unmarshal(preview.JSON(), &review); err != nil {
+		return nil, err
+	}
+	different := make(map[string]bool)
+	for _, difference := range review.Differences {
+		if difference.Classification == "no_change" {
+			continue
+		}
+		if len(difference.Path) == 0 {
+			return nil, fmt.Errorf("the preview has a difference without a field")
+		}
+		different[difference.Path[0]] = true
+	}
+	return different, nil
 }
 
 func (r *objectResource) refresh(ctx context.Context, state *tfsdk.State, base types.Object,

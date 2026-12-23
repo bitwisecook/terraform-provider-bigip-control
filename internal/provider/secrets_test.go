@@ -60,6 +60,8 @@ type commandLine struct {
 	terraform string
 	env       []string
 	secrets   []string
+	// planRefused says that there is no saved plan to search.
+	planRefused bool
 }
 
 func newCommandLine(t *testing.T, device http.HandlerFunc, secrets map[string]string, resource string) *commandLine {
@@ -255,7 +257,11 @@ func (line *commandLine) searchFiles() {
 			line.t.Fatal(err)
 		}
 	}
-	if files < 4 {
+	want := 4
+	if line.planRefused {
+		want--
+	}
+	if files < want {
 		line.t.Fatalf("searched only %d files", files)
 	}
 }
@@ -328,8 +334,8 @@ var shellReplies = map[string]string{
 		"        }\n    }\n    shell bash\n}\n",
 }
 
-// A classic iApp takes protected parameters. The write has no qualification, so
-// apply refuses it. The parameters, the management password and the session
+// A classic iApp takes protected parameters. Without a record the
+// plan refuses the write, and with the fixture library the apply sends it. The parameters, the management password and the session
 // token are in no file, log or error.
 func TestNoProtectedParameterLeavesTheProviderProcess(t *testing.T) {
 	const parameter, management, token = "canary-parameter-3Hn", "canary-management-4Wp", "CANARYTOKEN8RB"
@@ -393,13 +399,16 @@ resource "bigipcontrol_workload" "shop" {
   }
 }`)
 	line.secrets = append(line.secrets, parameter, token)
-	line.run(true, "plan", "-out=reviewed.tfplan")
-	line.run(true, "show", "-json", "reviewed.tfplan")
-	if output := line.run(false, "apply", "reviewed.tfplan"); !strings.Contains(output, "no capability record") {
+	line.planRefused = !syntheticRecords
+	if syntheticRecords {
+		line.run(true, "plan", "-out=reviewed.tfplan")
+		line.run(true, "show", "-json", "reviewed.tfplan")
+		line.run(false, "apply", "reviewed.tfplan") // The device has no such template.
+	} else if output := line.run(false, "plan"); !strings.Contains(output, "no capability record") {
 		t.Fatalf("want a capability refusal, got\n%s", withoutTrace([]byte(output)))
 	}
 	line.searchFiles()
-	if writes.Load() != 0 || logins.Load() == 0 {
+	if !syntheticRecords && writes.Load() != 0 || logins.Load() == 0 {
 		t.Fatalf("writes = %d, logins with the management password = %d", writes.Load(), logins.Load())
 	}
 }

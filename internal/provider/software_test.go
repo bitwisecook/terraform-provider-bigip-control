@@ -62,12 +62,15 @@ func TestTerraformPreviewsSoftwareInstallationAndRefusesAnUnqualifiedSubmit(t *t
 	if err != nil || len(report.Images) != 1 || report.Images[0].Name != image || len(report.Volumes) != 2 {
 		t.Fatalf("unexpected software inventory %+v, error %v", report, err)
 	}
-	host := &layer{kind: "onboarding", client: opened}
-	review, changed, err := host.plan(context.Background(), input{Name: "edge-image", Engine: "software",
-		Software: &softwareInput{Image: image, SHA256: digest, Volume: "HD1.2"}})
-	if err != nil || !changed || !strings.Contains(review.Preview, "device.software.volume.HD1.2") ||
-		!strings.Contains(string(review.Stored), digest) {
-		t.Fatalf("software preview = %+v, changed = %v, error = %v", review, changed, err)
+	if syntheticRecords {
+		host := &layer{kind: "onboarding", client: opened}
+		review, changed, err := host.plan(context.Background(), input{Name: "edge-image", Engine: "software",
+			Software: &softwareInput{Image: image, SHA256: digest, Volume: "HD1.2"}})
+		if err != nil || !changed || !strings.Contains(review.Preview, "device.software.volume.HD1.2") ||
+			!strings.Contains(string(review.Stored), digest) {
+			t.Fatalf("software preview = %+v, changed = %v, error = %v", review, changed, err)
+		}
+		return
 	}
 
 	config := fmt.Sprintf(`

@@ -15,6 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 	tf "github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
@@ -140,6 +141,51 @@ func TestTheDefaultPoolChangesWithAndWithoutAnEarlierOne(t *testing.T) {
 		proposed, changed, err := r.draft(context.Background(), input{Name: "/P/vs", Engine: "object"}, false, false, edits)
 		if err != nil || !changed || !strings.Contains(proposed.Preview, "/P/other") {
 			t.Fatalf("earlier pool %q: changed = %v, error = %v", earlier, changed, err)
+		}
+	}
+}
+
+// The device gives a destination in /Common or in the folder of the object
+// without its folder. Each plan then showed a change.
+func TestARefreshKeepsTheSpellingOfAnEqualValue(t *testing.T) {
+	ctx := context.Background()
+	for device, want := range map[string]string{
+		"/P/10.0.0.10:443": "/P/10.0.0.10:443",
+		"10.0.0.10:443":    "/P/10.0.0.10:443",
+		"/P/10.0.0.10:80":  "10.0.0.10:80",
+	} {
+		exchange := transport.ExchangeFunc(func(_ context.Context, req *transport.Request) (*transport.Response, error) {
+			if path, _, _ := strings.Cut(req.Target, "?"); req.Method == "GET" && path == "/mgmt/tm/ltm/virtual/~P~vs" {
+				return &transport.Response{Status: 200, Body: []byte(`{"destination":"` + device + `","description":"theirs","fullPath":"/P/vs","generation":10,"ipProtocol":"tcp","name":"vs","partition":"P"}`)}, nil
+			}
+			return &transport.Response{Status: 404, Body: []byte(`{"code":404,"message":"absent"}`)}, nil
+		})
+		r := &objectResource{client: fixtureClient(t, t.TempDir(), exchange, false)}
+		for _, spec := range catalogue.Resources {
+			if spec.Kind == "ltm/virtual" {
+				r.spec = spec
+			}
+		}
+		imported := resource.ImportStateResponse{State: tfsdk.State{Schema: r.schema()}}
+		r.ImportState(ctx, resource.ImportStateRequest{ID: "/P/vs"}, &imported)
+		state := imported.State
+		for name, value := range map[string]string{"destination": "/P/10.0.0.10:443", "description": "ours"} {
+			imported.Diagnostics.Append(state.SetAttribute(ctx, path.Root(name), types.StringValue(value))...)
+		}
+		read := resource.ReadResponse{State: state}
+		r.Read(ctx, resource.ReadRequest{State: state}, &read)
+		imported.Diagnostics.Append(read.Diagnostics...)
+		var destination, description types.String
+		imported.Diagnostics.Append(read.State.GetAttribute(ctx, path.Root("destination"), &destination)...)
+		imported.Diagnostics.Append(read.State.GetAttribute(ctx, path.Root("description"), &description)...)
+		if imported.Diagnostics.HasError() {
+			t.Fatal(imported.Diagnostics)
+		}
+		if got := destination.ValueString(); got != want {
+			t.Errorf("device %s: the state has %s, want %s", device, got, want)
+		}
+		if got := description.ValueString(); got != "theirs" {
+			t.Errorf("the state hides a change of the description: %s", got)
 		}
 	}
 }

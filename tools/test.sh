@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # Runs the checks and the tests with the libraries of tools/sdk.sh. The fixture
-# library also runs the tests that need a synthetic capability.
+# library has synthetic capability records, so its run also covers the previews and
+# the writes that the library of a release refuses.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 cd "$here"
@@ -14,7 +15,5 @@ unformatted=$(gofmt -l . | grep -v '/zz_[a-z]*\.go$' || true)
 CGO_LDFLAGS="-L$here/build/release" go vet ./...
 CGO_LDFLAGS="-L$here/build/release" go test -count=1 ./...
 if [[ -e build/fixture/libbigip-control.a ]]; then
-  CGO_LDFLAGS="-L$here/build/fixture" \
-    BIGIP_CONFIG_SYNC_FIXTURE_CAPABILITY=1 BIGIP_IAPPS_LX_FIXTURE_CAPABILITY=1 \
-    go test -count=1 -run 'ConfigSyncRecoversALostReply|IAppsLXActivationApplies' ./internal/provider
+  CGO_LDFLAGS="-L$here/build/fixture" BIGIP_FIXTURE_CAPABILITY=1 go test -count=1 ./internal/provider
 fi

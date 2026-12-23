@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"regexp"
 	"strings"
 	"sync/atomic"
@@ -57,6 +58,11 @@ func openFixtureClient(ctx context.Context, journal string, exchange transport.E
 	}
 	return &client{adaptor: adaptor, authority: "edge", endpoint: "fixture", journal: journal, audit: "always"}, nil
 }
+
+// syntheticRecords says that the tests use the library of "tools/sdk.sh fixture".
+// The library of a release refuses a write without a capability record at the
+// plan, so only the fixture library shows the preview of such a write.
+var syntheticRecords = os.Getenv("BIGIP_FIXTURE_CAPABILITY") != ""
 
 func fixtureClient(t *testing.T, journal string, exchange transport.Exchange, shell bool) *client {
 	t.Helper()
@@ -186,6 +192,12 @@ func TestOnboardingPreviewsNativeProvisioningAndDOWithoutEffects(t *testing.T) {
 		{input{Name: "community", Engine: "do", Environment: "FIXTURE_DO_COMMUNITY", Version: "v1"}, "device.DO.SnmpCommunity"},
 	} {
 		planned, changed, err := r.plan(ctx, example.input)
+		if !syntheticRecords {
+			if err == nil || !strings.Contains(err.Error(), "bigip.qualify.capability") {
+				t.Fatalf("%s has no record, so the plan must refuse it: %v", example.Name, err)
+			}
+			continue
+		}
 		if err != nil || !changed || !strings.Contains(planned.Preview, example.footprint) {
 			t.Fatalf("baseline preview for %s: changed = %v, error = %v, %s", example.Engine, changed, err, planned.Preview)
 		}

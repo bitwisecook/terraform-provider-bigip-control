@@ -62,40 +62,43 @@ func TestTerraformExtensionOnboardingUsesInventoryAndCapabilityGate(t *testing.T
 	journal := t.TempDir()
 	opened := fixtureClient(t, journal, exchange, false)
 	host := &layer{kind: "onboarding", client: opened}
-	for _, inventory := range []bool{false, true} {
-		installed.Store(inventory)
-		for _, action := range []string{"install", "uninstall"} {
-			in := input{Name: "edge-packages", Engine: "extension", PackageAction: action, PackageName: packageName}
-			review, changed, err := host.plan(context.Background(), in)
-			if err != nil || changed != ((action == "install") != inventory) {
-				t.Fatalf("action %s, inventory %v: changed %v, error %v", action, inventory, changed, err)
-			}
-			if changed && (!strings.Contains(review.Preview, "device.extension-packages") ||
-				!strings.Contains(string(review.Stored), packageName)) {
-				t.Fatalf("action %s has unexpected preview %s", action, review.Preview)
+	const digest = "061705c234ff82546df9ccc5752ce15067a8167ed781d7fb60f5cae4f9f04234"
+	if syntheticRecords {
+		for _, inventory := range []bool{false, true} {
+			installed.Store(inventory)
+			for _, action := range []string{"install", "uninstall"} {
+				in := input{Name: "edge-packages", Engine: "extension", PackageAction: action, PackageName: packageName}
+				review, changed, err := host.plan(context.Background(), in)
+				if err != nil || changed != ((action == "install") != inventory) {
+					t.Fatalf("action %s, inventory %v: changed %v, error %v", action, inventory, changed, err)
+				}
+				if changed && (!strings.Contains(review.Preview, "device.extension-packages") ||
+					!strings.Contains(string(review.Stored), packageName)) {
+					t.Fatalf("action %s has unexpected preview %s", action, review.Preview)
+				}
 			}
 		}
-	}
 
-	installed.Store(false)
-	oldInstalled.Store(true)
-	const digest = "061705c234ff82546df9ccc5752ce15067a8167ed781d7fb60f5cae4f9f04234"
-	intent := input{Name: "edge-packages", Engine: "extension", PackageAction: "upgrade",
-		PackageFrom: predecessor, PackageName: packageName, PackageSHA256: digest}
-	preview, changed, err := host.plan(context.Background(), intent)
-	if err != nil || !changed || !strings.Contains(preview.Preview, predecessor) ||
-		!strings.Contains(preview.Preview, packageName) || !strings.Contains(preview.Preview, digest) {
-		t.Fatalf("upgrade: changed %v, error %v, preview %s", changed, err, preview.Preview)
-	}
-	hasWorkload.Store(true)
-	if _, _, err := host.plan(context.Background(), intent); err == nil || !strings.Contains(err.Error(), "bigip.ownership.other") {
-		t.Fatalf("upgrade with an existing workload: %v", err)
-	}
-	hasWorkload.Store(false)
-	oldInstalled.Store(false)
-	installed.Store(true)
-	if _, changed, err := host.plan(context.Background(), intent); err != nil || changed {
-		t.Fatalf("completed upgrade: changed %v, error %v", changed, err)
+		installed.Store(false)
+		oldInstalled.Store(true)
+		intent := input{Name: "edge-packages", Engine: "extension", PackageAction: "upgrade",
+			PackageFrom: predecessor, PackageName: packageName, PackageSHA256: digest}
+		preview, changed, err := host.plan(context.Background(), intent)
+		if err != nil || !changed || !strings.Contains(preview.Preview, predecessor) ||
+			!strings.Contains(preview.Preview, packageName) || !strings.Contains(preview.Preview, digest) {
+			t.Fatalf("upgrade: changed %v, error %v, preview %s", changed, err, preview.Preview)
+		}
+		hasWorkload.Store(true)
+		if _, _, err := host.plan(context.Background(), intent); err == nil || !strings.Contains(err.Error(), "bigip.ownership.other") {
+			t.Fatalf("upgrade with an existing workload: %v", err)
+		}
+		hasWorkload.Store(false)
+		oldInstalled.Store(false)
+		installed.Store(true)
+		if _, changed, err := host.plan(context.Background(), intent); err != nil || changed {
+			t.Fatalf("completed upgrade: changed %v, error %v", changed, err)
+		}
+		return
 	}
 
 	config := fmt.Sprintf(`

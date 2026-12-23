@@ -1,6 +1,6 @@
 [source]
 name = "terraform-fixture"
-origin = "In-process Terraform recovery fixtures only"
+origin = "In-process Terraform fixtures only"
 scope = "private"
 layer = "reviewed"
 
@@ -19,5 +19,248 @@ operation = "sync"
 kind = "cm/device-group"
 driver = "tmsh"
 route = "route:tmsh-config-sync:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "apm/profile/access#create@terraform-fixture"
+operation = "create"
+kind = "apm/profile/access"
+driver = "rest"
+route = "route:rest-object:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "cli/script#create@terraform-fixture"
+operation = "create"
+kind = "cli/script"
+driver = "rest"
+route = "route:rest-object:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "gtm/rule#create@terraform-fixture"
+operation = "create"
+kind = "gtm/rule"
+driver = "rest"
+route = "route:rest-object:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "ltm/cipher/group#create@terraform-fixture"
+operation = "create"
+kind = "ltm/cipher/group"
+driver = "rest"
+route = "route:rest-object:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "ltm/cipher/rule#create@terraform-fixture"
+operation = "create"
+kind = "ltm/cipher/rule"
+driver = "rest"
+route = "route:rest-object:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "ltm/data-group/external#create@terraform-fixture"
+operation = "create"
+kind = "ltm/data-group/external"
+driver = "rest"
+route = "route:rest-object:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "ltm/profile/server-ssl#create@terraform-fixture"
+operation = "create"
+kind = "ltm/profile/server-ssl"
+driver = "rest"
+route = "route:rest-object:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "net/tunnels/tunnel#create@terraform-fixture"
+operation = "create"
+kind = "net/tunnels/tunnel"
+driver = "rest"
+route = "route:rest-object:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "sys/file/ssl-cert#create@terraform-fixture"
+operation = "create"
+kind = "sys/file/ssl-cert"
+driver = "rest"
+route = "route:rest-object:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "security/firewall/current-state#apply@terraform-fixture"
+operation = "apply"
+kind = "security/firewall/current-state"
+driver = "rest"
+route = "route:firewall-apply:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "sys/application/service#create@terraform-fixture"
+operation = "create"
+kind = "sys/application/service"
+driver = "rest"
+route = "route:rest-iapp-service:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "sys/application/service#reconfigure@terraform-fixture"
+operation = "reconfigure"
+kind = "sys/application/service"
+driver = "rest"
+route = "route:rest-iapp-service:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "sys/application/service#delete@terraform-fixture"
+operation = "delete"
+kind = "sys/application/service"
+driver = "rest"
+route = "route:rest-iapp-service:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "sys/iapps-lx-block#create@terraform-fixture"
+operation = "create"
+kind = "sys/iapps-lx-block"
+driver = "rest"
+route = "route:rest-iapps-lx-block:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "sys/iapps-lx-block#update-inputs@terraform-fixture"
+operation = "update-inputs"
+kind = "sys/iapps-lx-block"
+driver = "rest"
+route = "route:rest-iapps-lx-block:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "sys/iapps-lx-block#activate@terraform-fixture"
+operation = "activate"
+kind = "sys/iapps-lx-block"
+driver = "rest"
+route = "route:rest-iapps-lx-block:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "sys/iapps-lx-block#deactivate@terraform-fixture"
+operation = "deactivate"
+kind = "sys/iapps-lx-block"
+driver = "rest"
+route = "route:rest-iapps-lx-block:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "sys/iapps-lx-block#delete@terraform-fixture"
+operation = "delete"
+kind = "sys/iapps-lx-block"
+driver = "rest"
+route = "route:rest-iapps-lx-block:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "sys/extension-packages#install@terraform-fixture"
+operation = "install"
+kind = "sys/extension-packages"
+driver = "rest"
+route = "route:rest-extension-package:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "sys/extension-packages#upgrade@terraform-fixture"
+operation = "upgrade"
+kind = "sys/extension-packages"
+driver = "rest"
+route = "route:rest-extension-package:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "sys/extension-packages#uninstall@terraform-fixture"
+operation = "uninstall"
+kind = "sys/extension-packages"
+driver = "rest"
+route = "route:rest-extension-package:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "sys/provision#set-field@terraform-fixture"
+operation = "set-field"
+kind = "sys/provision"
+driver = "tmsh"
+route = "route:tmsh-provision:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "sys/management-network#configure-dns@terraform-fixture"
+operation = "configure-dns"
+kind = "sys/management-network"
+driver = "tmsh"
+route = "route:tmsh-management-network:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "sys/management-network#configure-ntp@terraform-fixture"
+operation = "configure-ntp"
+kind = "sys/management-network"
+driver = "tmsh"
+route = "route:tmsh-management-network:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "sys/software-install#install@terraform-fixture"
+operation = "install"
+kind = "sys/software-install"
+driver = "tmsh"
+route = "route:tmsh-software-install:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "sys/declarative-onboarding#deploy@terraform-fixture"
+operation = "deploy"
+kind = "sys/declarative-onboarding"
+driver = "rest"
+route = "route:rest-onboarding:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "security/firewall/policy#create@terraform-fixture"
+operation = "create"
+kind = "security/firewall/policy"
+driver = "rest"
+route = "route:rest-object:1"
 version = "21.1.0.4"
 build = "0.0.3"

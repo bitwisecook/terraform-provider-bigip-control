@@ -122,7 +122,7 @@ func reviewedTemplateSchema(description string) map[string]schema.Attribute {
 		"name":               schema.StringAttribute{Required: true, Description: "Name of the workload instance."},
 		"template":           schema.StringAttribute{Required: true, Description: description},
 		"generation":         schema.Int64Attribute{Required: true, Description: "Reviewed template generation."},
-		"parameters_env":     schema.StringAttribute{Required: true, Description: "Environment variable containing JSON template parameters."},
+		"parameters_env":     schema.StringAttribute{Required: true, Description: "Environment variable containing JSON template parameters. The keys are variables, tables and lists, as in iControl REST. Each one is a list of entries with a name."},
 		"parameters_version": schema.StringAttribute{Required: true, Description: "Immutable version of the template parameters."},
 	}
 }

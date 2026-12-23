@@ -27,7 +27,7 @@ tools/package.sh 0.1.0
 ```
 
 `build` makes the release library. `fixture` makes a second library with the
-synthetic capabilities of two recovery tests. `package.sh` refuses that library,
+synthetic capabilities of the tests. `package.sh` refuses that library,
 because its capabilities permit writes that no device check has qualified. The
 package for this platform goes in `dist/`. Nothing is published. The registry
 also needs a signature of the checksum file.
@@ -278,7 +278,10 @@ resource "bigipcontrol_workload" "shop_service" {
 ```
 
 The environment variable supplies the protected JSON parameters when a
-qualified write is submitted. Use an immutable value for its version.
+qualified write is submitted. The keys are `variables`, `tables` and `lists`, as
+in iControl REST, and each one is a list of entries with a `name`:
+`{"variables":[{"name":"net__port","value":"443"}]}`. BIG-IP accepts a service
+only in the partition of its template, or with a template in `/Common`. Use an immutable value for its version.
 This path creates a vacant service. Repeating the same request uses its run
 history. To rerun the existing service with versioned inputs, set
 `iapp.action = "reconfigure"` and review its installed template. For retirement, use `iapp = { action = "retire", name = "/P/shop" }`
