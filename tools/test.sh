@@ -8,7 +8,8 @@ cd "$here"
 export GOWORK="$here/build/go.work" CHECKPOINT_DISABLE=1
 TF_ACC_TERRAFORM_PATH=${TF_ACC_TERRAFORM_PATH:-$(command -v terraform)}
 export TF_ACC_TERRAFORM_PATH
-unformatted=$(gofmt -l .)
+# The generator checks its own files, with the gofmt version that the SDK names.
+unformatted=$(gofmt -l . | grep -v '/zz_[a-z]*\.go$' || true)
 [[ -z "$unformatted" ]] || { echo "gofmt: $unformatted" >&2; exit 1; }
 CGO_LDFLAGS="-L$here/build/release" go vet ./...
 CGO_LDFLAGS="-L$here/build/release" go test -count=1 ./...
