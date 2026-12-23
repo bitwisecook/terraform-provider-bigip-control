@@ -214,8 +214,9 @@ func readStageApproval(raw []byte, acceptIrreversible bool, diags *diag.Diagnost
 		Participants []struct {
 			Name    string `json:"name"`
 			Preview struct {
-				Blockers     []string           `json:"blockers"`
-				Irreversible []irreversibleNote `json:"irreversible"`
+				Blockers     []string      `json:"blockers"`
+				Irreversible []previewNote `json:"irreversible"`
+				Warnings     []previewNote `json:"warnings"`
 			} `json:"preview"`
 		} `json:"participants"`
 	}
@@ -235,6 +236,7 @@ func readStageApproval(raw []byte, acceptIrreversible bool, diags *diag.Diagnost
 		}
 		// The preview attribute is sensitive, so the plan does not show it.
 		warnIrreversible(participant.Preview.Irreversible, "workload stage on "+participant.Name, diags)
+		warnUnchecked(participant.Preview.Warnings, "workload stage on "+participant.Name, diags)
 	}
 	return review.Approval, nil
 }

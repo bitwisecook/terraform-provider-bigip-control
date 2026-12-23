@@ -154,11 +154,16 @@ resource. Read the warnings before you approve the plan. `terraform apply
 saved plan.
 
 **DO can delete VLANs, self IPs and routes in Common that the declaration does not
-name, and the preview does not say so.** A declaration that names one VLAN or one self
-IP can delete all the others. This includes objects that DO recorded at its first
-deployment and that nobody changed. A declaration that names none can delete those that
-another tool added after that deployment, and can reset the level of a module, which
-restarts services.
+name.** A declaration that names one VLAN or one self IP deletes all the others. This
+includes objects that DO recorded at its first deployment and that nobody changed. A
+declaration that names none can delete those that another tool added after that
+deployment. The plan names each such object in its warning, or says that the effects are
+unknown. The warning does not stop the plan.
+
+**The plan does not name each module that DO turns off.** If the declaration has a
+`Provision` class, DO sets each module that the class leaves out to `none`. This restarts
+services and can stop traffic. The plan also does not compare other classes, such as
+trunks and tunnels.
 
 A deployment that DO rolls back also interrupts traffic for some seconds, because DO
 deletes the VLANs and self IPs before it makes them again.
@@ -418,17 +423,14 @@ it. Terraform ignores each other entry on the device: an import does not put it 
 state, and no plan removes it. In an entry, Terraform changes only the attributes that
 the configuration gives.
 
-**A change of an existing pool member can reset settings of all members of the pool.**
-BIG-IP replaces the full list of members, and each field that the library does not send
-goes back to its default, for example `description`, `priorityGroup`, `connectionLimit`
-or the monitor of a member. This happens also when you change only one `ratio`. The
-apply reports success, the plan does not show the loss, and a revert is not expected
-to bring the fields back. If the pool has a monitor, the change can fail with
-`bigip.rest.400` instead. To add or delete a member does not cause this.
+**Older SDK revisions reset settings of pool members.** With an SDK up to `449e3626`,
+a change of an existing pool member over REST reset `description`, `priorityGroup`,
+`connectionLimit` and the own monitor of every member in the pool, and the apply reported
+success. The SDK revision of this repository changes only the member that you name.
 
-Until the library has a fix, change an existing member with Terraform only if no member
-of that pool has settings other than those you give here. Else change it with another
-tool.
+If you used an older build, compare the members of each pool that it changed with an
+archive from before that change. The journal does not have the lost values. The file
+`docs/design/errors.md` of the SDK says how to find such a run.
 
 An entry that is new in the configuration is added to the object. An entry that leaves
 the configuration is deleted from the object, also if it existed before Terraform

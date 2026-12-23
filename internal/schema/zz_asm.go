@@ -99,6 +99,10 @@ func asmPolicy() schema.Schema {
 				Optional:    true,
 				Description: "Event correlation.",
 			},
+			"enable_behavioral_enforcement": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Behavioural enforcement.",
+			},
 			"maximum_cookie_header_length": schema.StringAttribute{
 				Optional:    true,
 				Description: "Maximum cookie header length.",
@@ -106,6 +110,18 @@ func asmPolicy() schema.Schema {
 			"maximum_http_header_length": schema.StringAttribute{
 				Optional:    true,
 				Description: "Maximum HTTP header length.",
+			},
+			"database_protection_enabled": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Database protection.",
+			},
+			"database_protection_user_source": schema.StringAttribute{
+				Optional:    true,
+				Description: "Source of the user for database protection.",
+			},
+			"inspect_http_uploads": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Inspect file uploads for viruses.",
 			},
 			"fully_automatic_learning": schema.BoolAttribute{
 				Optional:    true,
@@ -122,6 +138,58 @@ func asmPolicy() schema.Schema {
 			"signature_staging": schema.BoolAttribute{
 				Optional:    true,
 				Description: "Signature staging.",
+			},
+			"data_guard_enabled": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Data guard.",
+			},
+			"data_guard_credit_card_numbers": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Data guard: credit card numbers.",
+			},
+			"data_guard_us_social_security_numbers": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Data guard: US social security numbers.",
+			},
+			"data_guard_custom_patterns": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Data guard: custom patterns.",
+			},
+			"data_guard_exception_patterns": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Data guard: exception patterns.",
+			},
+			"data_guard_file_content_detection": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Data guard: file content detection.",
+			},
+			"data_guard_mask_data": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Data guard: mask the data.",
+			},
+			"data_guard_enforcement_mode": schema.StringAttribute{
+				Optional:    true,
+				Description: "Data guard: URLs that it applies to.",
+			},
+			"data_guard_last_ccn_digits_to_expose": schema.Int64Attribute{
+				Optional:    true,
+				Description: "Data guard: last digits of a card number to show.",
+			},
+			"data_guard_last_ssn_digits_to_expose": schema.Int64Attribute{
+				Optional:    true,
+				Description: "Data guard: last digits of a social security number to show.",
+			},
+			"csrf_protection_enabled": schema.BoolAttribute{
+				Optional:    true,
+				Description: "CSRF protection.",
+			},
+			"csrf_expiration_time": schema.Int64Attribute{
+				Optional:    true,
+				Description: "CSRF token expiration, in seconds.",
+			},
+			"csrf_ssl_only": schema.BoolAttribute{
+				Optional:    true,
+				Description: "CSRF protection for HTTPS only.",
 			},
 		},
 		Blocks: map[string]schema.Block{
@@ -289,6 +357,30 @@ func asmPolicy() schema.Schema {
 							Computed:    true,
 							Description: "Mask value in logs.",
 						},
+						"auto_detect_binary_value": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Detect a binary value.",
+						},
+						"decode_value_as_base64": schema.StringAttribute{
+							Optional:    true,
+							Description: "Base64 decoding of the value.",
+						},
+						"html_normalization": schema.BoolAttribute{
+							Optional:    true,
+							Description: "HTML normalisation.",
+						},
+						"normalization_violations": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Violations of normalisation.",
+						},
+						"percent_decoding": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Percent decoding.",
+						},
+						"url_normalization": schema.BoolAttribute{
+							Optional:    true,
+							Description: "URL normalisation.",
+						},
 					},
 				},
 			},
@@ -337,6 +429,14 @@ func asmPolicy() schema.Schema {
 							Optional:    true,
 							Computed:    true,
 							Description: "HttpOnly.",
+						},
+						"decode_value_as_base64": schema.StringAttribute{
+							Optional:    true,
+							Description: "Base64 decoding of the value.",
+						},
+						"mask_value_in_logs": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Mask value in logs.",
 						},
 					},
 				},

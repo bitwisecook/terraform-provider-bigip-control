@@ -129,8 +129,9 @@ func ltmDataGroupExternal() schema.Schema {
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"external_file_name": schema.StringAttribute{
-				Optional:    true,
-				Description: "File.",
+				Optional:      true,
+				Description:   "File.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"app_service": schema.StringAttribute{
 				Optional:    true,
@@ -175,6 +176,12 @@ func ltmNode() schema.Schema {
 				Description:   "Address.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
+			"connection_limit": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Connection limit.",
+				Default:     int64default.StaticInt64(0),
+			},
 			"description": schema.StringAttribute{
 				Optional:    true,
 				Description: "Description.",
@@ -194,12 +201,6 @@ func ltmNode() schema.Schema {
 			"app_service": schema.StringAttribute{
 				Optional:    true,
 				Description: "app-service.",
-			},
-			"connection_limit": schema.Int64Attribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "connection-limit.",
-				Default:     int64default.StaticInt64(0),
 			},
 			"dynamic_ratio": schema.Int64Attribute{
 				Optional:    true,
@@ -259,6 +260,12 @@ func ltmPool() schema.Schema {
 				Description:   "The full path of the object, such as /Common/web.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
+			"allow_nat": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Allow NAT.",
+				Default:     stringdefault.StaticString("yes"),
+			},
 			"description": schema.StringAttribute{
 				Optional:    true,
 				Description: "Description.",
@@ -269,15 +276,15 @@ func ltmPool() schema.Schema {
 				Description: "Load balancing method.",
 				Default:     stringdefault.StaticString("round-robin"),
 			},
+			"min_active_members": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Priority group activation.",
+				Default:     int64default.StaticInt64(0),
+			},
 			"monitor": schema.StringAttribute{
 				Optional:    true,
 				Description: "Health monitors.",
-			},
-			"allow_nat": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "allow-nat.",
-				Default:     stringdefault.StaticString("yes"),
 			},
 			"allow_snat": schema.StringAttribute{
 				Optional:    true,
@@ -326,12 +333,6 @@ func ltmPool() schema.Schema {
 				Computed:    true,
 				Description: "link-qos-to-server.",
 				Default:     stringdefault.StaticString("65535"),
-			},
-			"min_active_members": schema.Int64Attribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "min-active-members.",
-				Default:     int64default.StaticInt64(0),
 			},
 			"min_up_members": schema.Int64Attribute{
 				Optional:    true,
@@ -423,9 +424,19 @@ func ltmPool() schema.Schema {
 							Description:   "Address.",
 							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 						},
+						"connection_limit": schema.Int64Attribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Connection limit.",
+						},
 						"description": schema.StringAttribute{
 							Optional:    true,
 							Description: "Description.",
+						},
+						"rate_limit": schema.StringAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Connection rate limit.",
 						},
 						"priority_group": schema.Int64Attribute{
 							Optional:    true,
@@ -451,11 +462,6 @@ func ltmPool() schema.Schema {
 							Optional:    true,
 							Description: "app-service.",
 						},
-						"connection_limit": schema.Int64Attribute{
-							Optional:    true,
-							Computed:    true,
-							Description: "connection-limit.",
-						},
 						"dynamic_ratio": schema.Int64Attribute{
 							Optional:    true,
 							Computed:    true,
@@ -474,11 +480,6 @@ func ltmPool() schema.Schema {
 							Optional:    true,
 							Computed:    true,
 							Description: "logging.",
-						},
-						"rate_limit": schema.StringAttribute{
-							Optional:    true,
-							Computed:    true,
-							Description: "rate-limit.",
 						},
 						"state": schema.StringAttribute{
 							Optional:    true,
@@ -1179,6 +1180,12 @@ func ltmVirtual() schema.Schema {
 				Description:   "The full path of the object, such as /Common/web.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
+			"address_status": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Address status. Controls whether this virtual contributes to the health shown for its virtual address.",
+				Default:     stringdefault.StaticString("yes"),
+			},
 			"description": schema.StringAttribute{
 				Optional:    true,
 				Description: "Description. Operator-supplied description.",
@@ -1234,12 +1241,6 @@ func ltmVirtual() schema.Schema {
 				Computed:    true,
 				Description: "ACME HTTP-01 challenge.",
 				Default:     stringdefault.StaticString("disabled"),
-			},
-			"address_status": schema.StringAttribute{
-				Optional:    true,
-				Computed:    true,
-				Description: "address-status. Controls whether this virtual contributes to the health shown for its virtual address.",
-				Default:     stringdefault.StaticString("yes"),
 			},
 			"app_service": schema.StringAttribute{
 				Optional:    true,

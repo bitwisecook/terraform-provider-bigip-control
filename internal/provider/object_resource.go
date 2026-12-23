@@ -244,7 +244,7 @@ func (r *objectResource) draftDelete(ctx context.Context, name string, accept bo
 		resp.Diagnostics.AddError("Preview BIG-IP object", err.Error())
 		return
 	}
-	showIrreversible(reviewed.Preview, r.spec.Kind+" "+name, &resp.Diagnostics)
+	showPreview(reviewed.Preview, r.spec.Kind+" "+name, &resp.Diagnostics)
 	packet, err := json.Marshal(reviewed)
 	if err != nil {
 		resp.Diagnostics.AddError("Save BIG-IP delete preview", err.Error())
@@ -374,7 +374,7 @@ func (r *objectResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 		return
 	}
 	if changed {
-		showIrreversible(proposal.Preview, r.spec.Kind+" "+in.Name, &resp.Diagnostics)
+		showPreview(proposal.Preview, r.spec.Kind+" "+in.Name, &resp.Diagnostics)
 	}
 	if len(edits.deferred) != 0 && proposal.Request == "" {
 		deferPlan(ctx, "Preview with inputs known after apply", fmt.Sprintf("These inputs of %s %s are known after apply: %s. "+

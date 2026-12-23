@@ -808,7 +808,7 @@ func (r *layer) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, 
 		return
 	}
 	if changed {
-		showIrreversible(reviewed.Preview, r.kind+" "+in.Name, &resp.Diagnostics)
+		showPreview(reviewed.Preview, r.kind+" "+in.Name, &resp.Diagnostics)
 	}
 	if r.kind == "workload" {
 		block := types.StringNull()

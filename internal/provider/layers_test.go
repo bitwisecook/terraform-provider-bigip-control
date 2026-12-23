@@ -154,6 +154,14 @@ func TestOnboardingPreviewsNativeProvisioningAndDOWithoutEffects(t *testing.T) {
 		case request.Method == "GET" && request.Target == do+"/inspect":
 			body = `[{"result":{"status":"OK","code":200},"declaration":{"class":"DO",
 				"declaration":{"class":"Device","schemaVersion":"1.9.0","Common":{"class":"Tenant"}}}}]`
+		// Another tool made the VLAN "later" after DO recorded the device.
+		case request.Method == "GET" && request.Target == do+"/config":
+			body = `[{"Common":{"VLAN":{"first":{"name":"first"}},"Provision":{"ltm":"minimum"}}}]`
+		case request.Method == "GET" && request.Target == "/mgmt/tm/net/vlan":
+			body = `{"items":[{"name":"first","partition":"Common"},{"name":"later","partition":"Common"}]}`
+		case request.Method == "GET" && (request.Target == "/mgmt/tm/net/self" || request.Target == "/mgmt/tm/net/route" ||
+			request.Target == "/mgmt/tm/sys/provision"):
+			body = `{"items":[]}`
 		default:
 			t.Errorf("unexpected baseline request %s %s", request.Method, request.Target)
 			return nil, fmt.Errorf("unexpected fixture request")
@@ -176,9 +184,12 @@ func TestOnboardingPreviewsNativeProvisioningAndDOWithoutEffects(t *testing.T) {
 			t.Fatal("the DO license escaped the protected document")
 		}
 		var shown diag.Diagnostics
-		showIrreversible(planned.Preview, "onboarding "+example.Name, &shown)
+		showPreview(planned.Preview, "onboarding "+example.Name, &shown)
 		if shown.WarningsCount() != 1 || !strings.Contains(shown[0].Detail(), "restart services") {
 			t.Fatalf("the plan does not warn of the irreversible effects: %v", shown)
+		}
+		if named := strings.Contains(shown[0].Detail(), "remove VLAN /Common/later"); named != (example.Engine == "do") {
+			t.Fatalf("the plan must name the VLAN that DO deletes: %v", shown)
 		}
 	}
 }
@@ -268,5 +279,13 @@ DOCUMENT
 	}
 	if lab.Commits() != 2 {
 		t.Fatalf("Terraform committed %d times", lab.Commits())
+	}
+}
+
+func TestThePlanGivesTheWarningsOfThePreview(t *testing.T) {
+	var shown diag.Diagnostics
+	showPreview(`{"irreversible": [], "warnings": [{"code": "c", "target": "/P/shop", "reason": "read the inputs"}]}`, "workload shop", &shown)
+	if shown.HasError() || shown.WarningsCount() != 1 || shown[0].Detail() != "- /P/shop: read the inputs" {
+		t.Fatalf("the warning of the library is missing: %v", shown)
 	}
 }
