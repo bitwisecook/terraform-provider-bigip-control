@@ -7,7 +7,7 @@ package schema
 import "github.com/hashicorp/terraform-plugin-framework/resource/schema"
 
 // Catalogue is the digest of the catalogue that the schemas come from.
-const Catalogue = "sha256:be1035b3ae82f8798a42d768a7e4bd6fb903dae9580c4df1d9d03f6641c77b51"
+const Catalogue = "sha256:f7506bdae6115f16bdf1f17d553864a713d6e374585165810ac9cf42480f261e"
 
 // Field is the catalogue field of an attribute or a block. A block also
 // has its part kind and the field of each attribute of a part.

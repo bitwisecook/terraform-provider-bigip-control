@@ -48,6 +48,8 @@ With a record:
 - `bigipcontrol_workload`: `native` for the object kinds of the list, `iapp` and `iapps_lx`
 - LTM: nodes, pools and members, HTTP and TCP monitors, HTTP and SSL profiles,
   virtual servers and their profiles, iRules, policies and cipher rules
+- in a workload document also: the LTM policies of a virtual server, the rules of an LTM
+  policy, and the records of an internal data group
 - DNS iRules, the entries of a DNS server, of an A pool and of an A wide IP, tunnels
   and ZoneRunner objects
 - a change, but no create, of an access profile, an access policy or its items, and
@@ -58,6 +60,7 @@ Without a record, so refused for now:
 - `bigipcontrol_onboarding`: `do`
 - a certificate entry and a passphrase of an SSL profile
 - a new firewall policy, external data groups and cipher groups
+- the removal of the data of a data group record. A record without data can get data
 
 `catalogue/capabilities.toml` of the SDK has the full list.
 
@@ -435,6 +438,33 @@ intent and management scope. After apply or recovery, the preview data source
 reports the captured revision, peer readback and serving member from the journal.
 
 
+## WAF policies on a pair
+
+**Known limit:** if the device group of the pair has `asm-sync` enabled, do not use
+`bigipcontrol_asm_policy` or a workload to change a WAF policy that serves traffic.
+The apply reports success, but the change is lost on the second unit without a warning.
+
+The library changes such a policy through a copy, and the LTM policy then names the
+copy. The run ends as committed, and both units read back correctly. Some seconds later
+BIG-IP replaces the WAF configuration of the second unit, and the copy there gets the
+values of a new policy: it blocks, with learning on. After a failover, that unit can
+block requests that your policy permits. The preview and `terraform plan` do not show this.
+
+`asm-sync` is disabled by default. This command shows the value for each device group:
+
+```text
+tmsh list cm device-group asm-sync
+```
+
+With `asm-sync` disabled, the lab changed the policy on both units with one workload
+stage, and each unit served the new policy after a failover. A later SDK version will
+refuse the change if `asm-sync` is enabled.
+
+The rule of the LTM policy names the copy after each such change, on a single device too.
+If a workload document sets the `actions` of that rule, write the new name there before
+you apply the document again. With the old name, traffic goes back to the old WAF policy.
+The preview shows this change of `actions`, but does not stop it.
+
 ## Catalogue objects
 
 The provider registers the catalogue object types as resources and data sources.
@@ -477,6 +507,10 @@ An entry that is new in the configuration is added to the object. An entry that 
 the configuration is deleted from the object, also if it existed before Terraform
 managed it. The preview names each entry that comes or goes. The library refuses this
 for a kind whose entries no device check has qualified.
+
+Give the port of a new pool member as a number. The library refuses a name that BIG-IP
+would write in another form, and its message has the name to use. The same holds for the
+address of a data group record in a workload document: give its prefix length.
 
 ### DNS objects
 

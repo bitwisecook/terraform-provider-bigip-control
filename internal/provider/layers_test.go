@@ -140,6 +140,8 @@ func TestOnboardingPreviewsNativeProvisioningAndDOWithoutEffects(t *testing.T) {
 				output = "Sys::mcpd State:\nRunning Phase    running\n"
 			case strings.Contains(cmd, "show /sys ready field-fmt"):
 				output = "sys bigip-ready {\n provision-ready yes\n}\n"
+			case strings.Contains(cmd, "show sys version"):
+				output = "Sys::Version\nMain Package\n  Version     21.1.0.4\n  Build       0.0.3\n"
 			default:
 				t.Errorf("unexpected native command")
 				return nil, fmt.Errorf("unexpected native command")
