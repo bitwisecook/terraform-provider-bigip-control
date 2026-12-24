@@ -480,3 +480,41 @@ resource "bigipcontrol_config_sync" "edge" {
 		}},
 	})
 }
+
+// Some options of an entry are only for a new entry. They never replace the object.
+func TestANewEntryDoesNotReplaceItsObject(t *testing.T) {
+	device, err := native.NewFixturePool("/P/shared", []native.FixtureMember{{Name: "/P/web1:80", Ratio: 2}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { device.Close() })
+	lab := &poolLab{FixtureDevice: device, journal: t.TempDir()}
+	config := func(members ...string) string {
+		text := "load_balancing_mode = \"ratio-member\""
+		for _, member := range members {
+			text += "\n members {\n " + member + "\n }"
+		}
+		return lab.pool("/P/shared", text)
+	}
+	update := tf.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+		plancheck.ExpectResourceAction(poolAddress, plancheck.ResourceActionUpdate)}}
+	theirs := func(*terraform.State) error {
+		if ratio, ok := lab.Ratio("/P/shared", "/P/web1:80"); !ok || ratio != 2 {
+			return fmt.Errorf("the member of somebody else has ratio %d, present %v", ratio, ok)
+		}
+		return nil
+	}
+	two, three := "name = \"/P/web2:80\"\n address = \"192.0.2.2\"", "name = \"/P/web3:80\"\n address = \"192.0.2.3\""
+	tf.UnitTest(t, tf.TestCase{
+		ProtoV6ProviderFactories: lab.factories(t),
+		Steps: []tf.TestStep{
+			{Config: config(), ResourceName: poolAddress, ImportState: true, ImportStateId: "/P/shared", ImportStatePersist: true},
+			{Config: config(two), ConfigPlanChecks: update, Check: tf.ComposeAggregateTestCheckFunc(lab.commits(1), theirs)},
+			{Config: config(two), PlanOnly: true},
+			{Config: config(two, three), ConfigPlanChecks: update, Check: tf.ComposeAggregateTestCheckFunc(lab.commits(2), theirs)},
+			{Config: config(three), ConfigPlanChecks: update, Check: tf.ComposeAggregateTestCheckFunc(lab.commits(3), theirs)},
+			{Config: config(three), PlanOnly: true},
+			{Config: config(strings.Replace(three, "192.0.2.3", "192.0.2.4", 1)), ExpectError: regexp.MustCompile("bigip")},
+		},
+	})
+}

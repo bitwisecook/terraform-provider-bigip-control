@@ -202,20 +202,17 @@ func asmPolicy() schema.Schema {
 							Description: "The name of the part.",
 						},
 						"protocol": schema.StringAttribute{
-							Optional:      true,
-							Description:   "Protocol.",
-							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+							Optional:    true,
+							Description: "Protocol. Only for a new entry. To change it, delete the entry and add it again.",
 						},
 						"name_value": schema.StringAttribute{
-							Optional:      true,
-							Description:   "URL.",
-							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+							Optional:    true,
+							Description: "URL. Only for a new entry. To change it, delete the entry and add it again.",
 						},
 						"type": schema.StringAttribute{
-							Optional:      true,
-							Computed:      true,
-							Description:   "Type.",
-							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+							Optional:    true,
+							Computed:    true,
+							Description: "Type. Only for a new entry. To change it, delete the entry and add it again.",
 						},
 						"method": schema.StringAttribute{
 							Optional:    true,
@@ -257,21 +254,18 @@ func asmPolicy() schema.Schema {
 							Description: "The name of the part.",
 						},
 						"name_value": schema.StringAttribute{
-							Optional:      true,
-							Description:   "Parameter name.",
-							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+							Optional:    true,
+							Description: "Parameter name. Only for a new entry. To change it, delete the entry and add it again.",
 						},
 						"type": schema.StringAttribute{
-							Optional:      true,
-							Computed:      true,
-							Description:   "Type.",
-							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+							Optional:    true,
+							Computed:    true,
+							Description: "Type. Only for a new entry. To change it, delete the entry and add it again.",
 						},
 						"level": schema.StringAttribute{
-							Optional:      true,
-							Computed:      true,
-							Description:   "Parameter level.",
-							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+							Optional:    true,
+							Computed:    true,
+							Description: "Parameter level. Only for a new entry. To change it, delete the entry and add it again.",
 						},
 						"value_type": schema.StringAttribute{
 							Optional:    true,
@@ -328,15 +322,13 @@ func asmPolicy() schema.Schema {
 							Description: "The name of the part.",
 						},
 						"name_value": schema.StringAttribute{
-							Optional:      true,
-							Description:   "Header name.",
-							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+							Optional:    true,
+							Description: "Header name. Only for a new entry. To change it, delete the entry and add it again.",
 						},
 						"type": schema.StringAttribute{
-							Optional:      true,
-							Computed:      true,
-							Description:   "Type.",
-							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+							Optional:    true,
+							Computed:    true,
+							Description: "Type. Only for a new entry. To change it, delete the entry and add it again.",
 						},
 						"mandatory": schema.BoolAttribute{
 							Optional:    true,
@@ -393,15 +385,13 @@ func asmPolicy() schema.Schema {
 							Description: "The name of the part.",
 						},
 						"name_value": schema.StringAttribute{
-							Optional:      true,
-							Description:   "Cookie name.",
-							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+							Optional:    true,
+							Description: "Cookie name. Only for a new entry. To change it, delete the entry and add it again.",
 						},
 						"type": schema.StringAttribute{
-							Optional:      true,
-							Computed:      true,
-							Description:   "Type.",
-							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+							Optional:    true,
+							Computed:    true,
+							Description: "Type. Only for a new entry. To change it, delete the entry and add it again.",
 						},
 						"enforcement_type": schema.StringAttribute{
 							Optional:    true,
@@ -450,15 +440,13 @@ func asmPolicy() schema.Schema {
 							Description: "The name of the part.",
 						},
 						"name_value": schema.StringAttribute{
-							Optional:      true,
-							Description:   "File type.",
-							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+							Optional:    true,
+							Description: "File type. Only for a new entry. To change it, delete the entry and add it again.",
 						},
 						"type": schema.StringAttribute{
-							Optional:      true,
-							Computed:      true,
-							Description:   "Type.",
-							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+							Optional:    true,
+							Computed:    true,
+							Description: "Type. Only for a new entry. To change it, delete the entry and add it again.",
 						},
 						"allowed": schema.BoolAttribute{
 							Optional:    true,
@@ -522,9 +510,8 @@ func asmPolicy() schema.Schema {
 							Description: "The name of the part.",
 						},
 						"name_value": schema.StringAttribute{
-							Optional:      true,
-							Description:   "Method.",
-							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+							Optional:    true,
+							Description: "Method. Only for a new entry. To change it, delete the entry and add it again.",
 						},
 						"act_as_method": schema.StringAttribute{
 							Optional:    true,
@@ -543,9 +530,8 @@ func asmPolicy() schema.Schema {
 							Description: "The name of the part.",
 						},
 						"signature_set": schema.StringAttribute{
-							Optional:      true,
-							Description:   "Signature set.",
-							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+							Optional:    true,
+							Description: "Signature set. Only for a new entry. To change it, delete the entry and add it again.",
 						},
 						"alarm": schema.BoolAttribute{
 							Optional:    true,
@@ -574,9 +560,8 @@ func asmPolicy() schema.Schema {
 							Description: "The name of the part.",
 						},
 						"name_value": schema.StringAttribute{
-							Optional:      true,
-							Description:   "Host name.",
-							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+							Optional:    true,
+							Description: "Host name. Only for a new entry. To change it, delete the entry and add it again.",
 						},
 						"include_subdomains": schema.BoolAttribute{
 							Optional:    true,

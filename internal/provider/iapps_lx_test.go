@@ -100,13 +100,7 @@ func TestThePlanShowsTheIAppsLXLifecycle(t *testing.T) {
 	}
 }
 
-// Build the native library with BIGIP_PRIVATE_CATALOGUE set to the absolute
-// path of testdata/private-capability, then run with
-// BIGIP_FIXTURE_CAPABILITY=1. The pack uses a synthetic device version.
 func TestIAppsLXActivationAppliesAndReopensWithoutReplay(t *testing.T) {
-	if !syntheticRecords {
-		t.Skip("requires a native library built with the synthetic activation capability")
-	}
 	const id = "9ec8ded9-3d05-4822-92df-ae6b104a1854"
 	const block = "/mgmt/shared/iapp/blocks/" + id
 	ctx := context.Background()
@@ -121,7 +115,7 @@ func TestIAppsLXActivationAppliesAndReopensWithoutReplay(t *testing.T) {
 				switch {
 				case req.Method == "GET" && req.Target == "/mgmt/tm/sys/version":
 					return &transport.Response{Status: 200, Body: []byte(`{"entries":{"version":{"nestedStats":{"entries":{
-						"Version":{"description":"99.99.99"},"Build":{"description":"999.0.0"}
+						"Version":{"description":"21.1.0.4"},"Build":{"description":"0.0.3"}
 					}}}}}`)}, nil
 				case req.Method == "GET" && req.Target == block:
 					body := `{"id":"` + id + `","name":"shop","state":"UNBOUND","generation":9}`

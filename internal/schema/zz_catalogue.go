@@ -7,7 +7,7 @@ package schema
 import "github.com/hashicorp/terraform-plugin-framework/resource/schema"
 
 // Catalogue is the digest of the catalogue that the schemas come from.
-const Catalogue = "sha256:ed32f855fa0e96164b4213461565657e38702e9e7076c33ed0766d928c3fb32c"
+const Catalogue = "sha256:3e6f86e36ab26b711aa35dd8c9160f451946e333898e35ca0a8730e5f19256c0"
 
 // Field is the catalogue field of an attribute or a block. A block also
 // has its part kind and the field of each attribute of a part.
@@ -235,15 +235,17 @@ var Resources = []Resource{
 		"service_down_action":       {ID: "service-down-action", Form: "text"},
 		"slow_ramp_time":            {ID: "slow-ramp-time", Form: "integer"},
 		"members": {ID: "members", Kind: "ltm/pool/members", Parts: map[string]Field{
-			"node":             {ID: "node", Form: "link"},
-			"address":          {ID: "address", Form: "address"},
-			"connection_limit": {ID: "connection-limit", Form: "integer"},
-			"description":      {ID: "description", Form: "text"},
-			"rate_limit":       {ID: "rate-limit", Form: "text"},
-			"priority_group":   {ID: "priority-group", Form: "integer"},
-			"ratio":            {ID: "ratio", Form: "integer"},
-			"monitor":          {ID: "monitor", Form: "monitors"},
-			"session":          {ID: "session", Form: "text"},
+			"node":              {ID: "node", Form: "link"},
+			"address":           {ID: "address", Form: "address"},
+			"connection_limit":  {ID: "connection-limit", Form: "integer"},
+			"description":       {ID: "description", Form: "text"},
+			"rate_limit":        {ID: "rate-limit", Form: "text"},
+			"priority_group":    {ID: "priority-group", Form: "integer"},
+			"ratio":             {ID: "ratio", Form: "integer"},
+			"monitor":           {ID: "monitor", Form: "monitors"},
+			"session":           {ID: "session", Form: "text"},
+			"fqdn":              {ID: "fqdn", Form: "text"},
+			"fqdn_autopopulate": {ID: "fqdn-autopopulate", Form: "text"},
 		}},
 	}},
 	{Kind: "ltm/profile/client-ssl", Name: "ltm_profile_client_ssl", Schema: ltmProfileClientSsl, Fields: map[string]Field{
@@ -380,6 +382,7 @@ var Resources = []Resource{
 		"reject":                         {ID: "reject", Form: "flag"},
 		"snat":                           {ID: "snat", Form: "text"},
 		"snatpool":                       {ID: "snatpool", Form: "text"},
+		"policies":                       {ID: "policies", Kind: "ltm/virtual/policies", Parts: map[string]Field{}},
 		"profiles": {ID: "profiles", Kind: "ltm/virtual/profiles", Parts: map[string]Field{
 			"context": {ID: "context", Form: "text"},
 		}},

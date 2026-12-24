@@ -33,9 +33,6 @@ func TestTerraformConfigSyncRequiresAQualifiedWriterBeforePush(t *testing.T) {
 }
 
 func TestTerraformConfigSyncRecoversALostReplyWithoutResending(t *testing.T) {
-	if !syntheticRecords {
-		t.Skip("requires private ConfigSync fixture capability")
-	}
 	testConfigSyncResource(t, "21.1.0.4", false, 1,
 		tf.TestStep{ExpectError: regexp.MustCompile("in doubt: run sync-")},
 		tf.TestStep{Check: tf.ComposeAggregateTestCheckFunc(

@@ -43,7 +43,8 @@ and nothing is sent. `terraform plan` fails then.
 
 With a record:
 
-- `bigipcontrol_onboarding`: `native` (modules), `dns`, `ntp` and `extension`
+- `bigipcontrol_onboarding`: `native` (modules), `dns`, `ntp`, `extension` and `software`
+- the push of `bigipcontrol_config_sync` to a device group
 - `bigipcontrol_workload`: `native` for the object kinds of the list, `iapp` and `iapps_lx`
 - LTM: nodes, pools and members, HTTP and TCP monitors, HTTP and SSL profiles,
   virtual servers and their profiles, iRules, policies and cipher rules
@@ -54,8 +55,7 @@ With a record:
 
 Without a record, so refused for now:
 
-- `bigipcontrol_onboarding`: `software` and `do`
-- the push of `bigipcontrol_config_sync` to a device group
+- `bigipcontrol_onboarding`: `do`
 - a certificate entry and a passphrase of an SSL profile
 - a new firewall policy, external data groups and cipher groups
 

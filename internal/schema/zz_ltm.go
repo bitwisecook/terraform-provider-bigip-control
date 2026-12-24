@@ -391,9 +391,8 @@ func ltmPool() schema.Schema {
 							Description: "Node.",
 						},
 						"address": schema.StringAttribute{
-							Optional:      true,
-							Description:   "Address.",
-							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+							Optional:    true,
+							Description: "Address. Only for a new entry. To change it, delete the entry and add it again.",
 						},
 						"connection_limit": schema.Int64Attribute{
 							Optional:    true,
@@ -428,6 +427,16 @@ func ltmPool() schema.Schema {
 							Optional:    true,
 							Computed:    true,
 							Description: "Session.",
+						},
+						"fqdn": schema.StringAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "fqdn. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"fqdn_autopopulate": schema.StringAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "fqdn-autopopulate. Only for a new entry. To change it, delete the entry and add it again.",
 						},
 					},
 				},
@@ -786,10 +795,9 @@ func ltmProfileClientSsl() schema.Schema {
 							Description: "chain.",
 						},
 						"usage": schema.StringAttribute{
-							Optional:      true,
-							Computed:      true,
-							Description:   "usage.",
-							PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+							Optional:    true,
+							Computed:    true,
+							Description: "usage. Only for a new entry. To change it, delete the entry and add it again.",
 						},
 					},
 				},
@@ -1137,6 +1145,17 @@ func ltmVirtual() schema.Schema {
 			},
 		},
 		Blocks: map[string]schema.Block{
+			"policies": schema.SetNestedBlock{
+				Description: "policies.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+					},
+				},
+			},
 			"profiles": schema.SetNestedBlock{
 				Description: "profiles. Profiles associated with the virtual. REST can return these as a subcollection reference.",
 				NestedObject: schema.NestedBlockObject{
