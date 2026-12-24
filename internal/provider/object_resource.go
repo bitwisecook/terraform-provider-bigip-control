@@ -356,15 +356,17 @@ func (r *objectResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 			"after apply. Apply previews the change then, and refuses an object that exists and is not in the state.", r.spec.Kind), resp)
 		return
 	}
-	if !previous.IsNull() && replaces(ctx, r.spec.Schema().Attributes, previous.Attributes(), planned.Attributes()) {
+	if !previous.IsNull() && replaces(ctx, r.spec.Schema().Attributes, config.Attributes(), previous.Attributes(), planned.Attributes()) {
 		// Terraform discards this half and plans the create next.
 		manage(ctx, last, resp.Private, &resp.Diagnostics)
 		return
 	}
 	configured := configuredFields(r.spec, config.Attributes())
 	var released []string
+	attributes := r.spec.Schema().Attributes
 	for _, name := range last.Fields {
-		if _, current := r.spec.Fields[name]; current && !slices.Contains(configured, name) {
+		// No change clears a field that only a new object can have, so the device keeps it.
+		if _, current := r.spec.Fields[name]; current && !slices.Contains(configured, name) && !replaceOnly(ctx, attributes[name]) {
 			released = append(released, name)
 		}
 	}
@@ -577,11 +579,10 @@ func (r *objectResource) refresh(ctx context.Context, state *tfsdk.State, base t
 			continue
 		}
 		if entries, ok := value.(types.Set); ok {
-			var definitions map[string]schema.Attribute
+			// A collection without a block is read-only, so all its entries are the device's.
 			if block, ok := spec.Blocks[name].(schema.SetNestedBlock); ok {
-				definitions = block.NestedObject.Attributes
+				value = onlyEntriesOf(ctx, previous, entries, block.NestedObject.Attributes, diags)
 			}
-			value = onlyEntriesOf(ctx, previous, entries, definitions, diags)
 		}
 		if value.IsNull() && !apply {
 			fieldState, supplied := observed.Field(field.ID)

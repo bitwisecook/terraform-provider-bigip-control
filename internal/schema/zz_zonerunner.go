@@ -123,7 +123,7 @@ func zonerunnerZone() schema.Schema {
 				Computed:      true,
 				Description:   "Zone type.",
 				Default:       stringdefault.StaticString("master"),
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"allow_update": schema.StringAttribute{
 				Optional:    true,
@@ -132,12 +132,12 @@ func zonerunnerZone() schema.Schema {
 			"soa": schema.StringAttribute{
 				Optional:      true,
 				Description:   "SOA record without its serial: server, mailbox, refresh, retry, expiry and minimum.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"name_servers": schema.StringAttribute{
 				Optional:      true,
 				Description:   "Name servers of the zone apex, with a space between them.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"file": schema.StringAttribute{
 				Computed:    true,

@@ -518,3 +518,111 @@ func TestANewEntryDoesNotReplaceItsObject(t *testing.T) {
 		},
 	})
 }
+
+// An option that only a new object can have is in the state after an import. A
+// configuration that omits it leaves the object alone. Only another value in
+// the configuration asks for a replacement.
+func TestAnImportWithoutACreateOnlyOptionIsNotReplaced(t *testing.T) {
+	exchange := transport.ExchangeFunc(func(_ context.Context, request *transport.Request) (*transport.Response, error) {
+		target, _, _ := strings.Cut(request.Target, "?")
+		switch {
+		case request.Method != "GET":
+			return nil, fmt.Errorf("the plan sent %s %s", request.Method, target)
+		case target == "/mgmt/tm/ltm/node/~P~web1":
+			return &transport.Response{Status: 200, Body: []byte(`{"kind":"tm:ltm:node:nodestate","name":"web1","fullPath":"/P/web1",
+				"generation":3,"address":"192.0.2.10","ratio":1,"description":"one"}`)}, nil
+		case target == "/mgmt/tm/sys/version":
+			return &transport.Response{Status: 200, Body: []byte(`{"entries":{"local":{"nestedStats":{"entries":{
+				"Version":{"description":"21.1.0.4"},"Build":{"description":"0.0.3"}}}}}}`)}, nil
+		}
+		return &transport.Response{Status: 404, Body: []byte(`{"code":404,"message":"not found"}`)}, nil
+	})
+	opened := fixtureClient(t, t.TempDir(), exchange, true)
+	const node = "bigipcontrol_ltm_node.web"
+	config := func(fields string) string {
+		return `
+provider "bigipcontrol" {
+  endpoint  = "fixture"
+  authority = "edge"
+  username  = "test"
+  journal   = "unused"
+}
+resource "bigipcontrol_ltm_node" "web" {
+  name = "/P/web1"
+  accept_irreversible = true
+` + fields + "\n}\n"
+	}
+	plan := func(fields string, action plancheck.ResourceActionType) tf.TestStep {
+		return tf.TestStep{Config: config(fields), PlanOnly: true, ExpectNonEmptyPlan: true, ConfigPlanChecks: tf.ConfigPlanChecks{
+			PostApplyPreRefresh: []plancheck.PlanCheck{plancheck.ExpectResourceAction(node, action)}}}
+	}
+	tf.UnitTest(t, tf.TestCase{
+		ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){
+			"bigipcontrol": providerserver.NewProtocol6WithError(&controller{
+				open: func(context.Context, configuration) (*client, error) { return opened, nil },
+			}),
+		},
+		Steps: []tf.TestStep{
+			{Config: config(`description = "one"`), ResourceName: node, ImportState: true, ImportStateId: "/P/web1", ImportStatePersist: true},
+			plan(`description = "two"`, plancheck.ResourceActionUpdate),
+			plan(`address = "192.0.2.11"`, plancheck.ResourceActionReplace),
+			// The device of this test takes no write, so Terraform forgets the node.
+			{Config: strings.SplitAfter(config(""), "}\n")[0] + "removed {\n from = " + node + "\n lifecycle {\n destroy = false\n }\n}\n"},
+		},
+	})
+}
+
+// Only the device fills the certificates of a bundle. The first apply after an
+// import keeps all of them in the state, and the next plan is empty.
+func TestAReadOnlyCollectionComesFromTheDevice(t *testing.T) {
+	const target = "/mgmt/tm/sys/file/ssl-cert/~P~web.crt"
+	const entry = `{"kind":"tm:sys:file:ssl-cert:bundle-certificates:bundle-certificatesstate","name":"%s","fullPath":"%[1]s",
+		"subject":"CN=%[1]s","issuer":"CN=example","keyType":"rsa-public","certificateKeySize":2048,"expirationDate":1800663412}`
+	entries := fmt.Sprintf(entry, "one") + "," + fmt.Sprintf(entry, "two")
+	exchange := transport.ExchangeFunc(func(_ context.Context, request *transport.Request) (*transport.Response, error) {
+		path, _, _ := strings.Cut(request.Target, "?")
+		switch {
+		case request.Method != "GET":
+			return nil, fmt.Errorf("the apply sent %s %s", request.Method, path)
+		case path == target:
+			return &transport.Response{Status: 200, Body: []byte(`{"kind":"tm:sys:file:ssl-cert:ssl-certstate","name":"web.crt","fullPath":"/P/web.crt",
+				"generation":3,"subject":"CN=one","issuer":"CN=example","keyType":"rsa-public","certificateKeySize":2048,"expirationDate":1800663412,
+				"bundleCertificatesReference":{"isSubcollection":true,"items":[` + entries + `]}}`)}, nil
+		case path == target+"/bundle-certificates":
+			return &transport.Response{Status: 200, Body: []byte(`{"items":[` + entries + `]}`)}, nil
+		case path == "/mgmt/tm/sys/version":
+			return &transport.Response{Status: 200, Body: []byte(`{"entries":{"local":{"nestedStats":{"entries":{
+				"Version":{"description":"21.1.0.4"},"Build":{"description":"0.0.3"}}}}}}`)}, nil
+		}
+		return &transport.Response{Status: 404, Body: []byte(`{"code":404,"message":"not found"}`)}, nil
+	})
+	opened := fixtureClient(t, t.TempDir(), exchange, true)
+	const certificate = "bigipcontrol_sys_file_ssl_cert.web"
+	provider := `
+provider "bigipcontrol" {
+  endpoint  = "fixture"
+  authority = "edge"
+  username  = "test"
+  journal   = "unused"
+}
+`
+	config := provider + `resource "bigipcontrol_sys_file_ssl_cert" "web" {
+  name = "/P/web.crt"
+  accept_irreversible = true
+}
+`
+	tf.UnitTest(t, tf.TestCase{
+		ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){
+			"bigipcontrol": providerserver.NewProtocol6WithError(&controller{
+				open: func(context.Context, configuration) (*client, error) { return opened, nil },
+			}),
+		},
+		Steps: []tf.TestStep{
+			{Config: config, ResourceName: certificate, ImportState: true, ImportStateId: "/P/web.crt", ImportStatePersist: true},
+			{Config: config, Check: tf.TestCheckResourceAttr(certificate, "bundle_certificates.#", "2")},
+			{Config: config, PlanOnly: true},
+			// The device of this test takes no write, so Terraform forgets the certificate.
+			{Config: provider + "removed {\n from = " + certificate + "\n lifecycle {\n destroy = false\n }\n}\n"},
+		},
+	})
+}

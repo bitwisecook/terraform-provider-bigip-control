@@ -112,7 +112,7 @@ func ltmDataGroupExternal() schema.Schema {
 			"external_file_name": schema.StringAttribute{
 				Optional:      true,
 				Description:   "File.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 		},
 	}
@@ -137,7 +137,7 @@ func ltmNode() schema.Schema {
 			"address": schema.StringAttribute{
 				Optional:      true,
 				Description:   "Address.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"connection_limit": schema.Int64Attribute{
 				Optional:    true,
@@ -204,21 +204,21 @@ func ltmNode() schema.Schema {
 				Computed:      true,
 				Description:   "fqdn.",
 				Default:       stringdefault.StaticString("none"),
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"fqdn_address_family": schema.StringAttribute{
 				Optional:      true,
 				Computed:      true,
 				Description:   "fqdn-address-family.",
 				Default:       stringdefault.StaticString("ipv4"),
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"fqdn_autopopulate": schema.StringAttribute{
 				Optional:      true,
 				Computed:      true,
 				Description:   "fqdn-autopopulate.",
 				Default:       stringdefault.StaticString("disabled"),
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"fqdn_down_interval": schema.Int64Attribute{
 				Optional:    true,
@@ -1105,35 +1105,35 @@ func ltmVirtual() schema.Schema {
 				Computed:      true,
 				Description:   "DHCP relay. Relays DHCP requests to members of the selected pool.",
 				Default:       booldefault.StaticBool(false),
-				PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"internal": schema.BoolAttribute{
 				Optional:      true,
 				Computed:      true,
 				Description:   "Internal. Identifies a virtual used internally by another virtual, such as for content adaptation.",
 				Default:       booldefault.StaticBool(false),
-				PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"ip_forward": schema.BoolAttribute{
 				Optional:      true,
 				Computed:      true,
 				Description:   "IP forwarding. Forwards packets to the original destination without selecting a pool member.",
 				Default:       booldefault.StaticBool(false),
-				PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"l2_forward": schema.BoolAttribute{
 				Optional:      true,
 				Computed:      true,
 				Description:   "Layer 2 forwarding. Enables Layer 2 forwarding for the applicable VLAN.",
 				Default:       booldefault.StaticBool(false),
-				PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"reject": schema.BoolAttribute{
 				Optional:      true,
 				Computed:      true,
 				Description:   "Reject. Rejects traffic addressed to this virtual.",
 				Default:       booldefault.StaticBool(false),
-				PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"snat": schema.StringAttribute{
 				Optional:    true,

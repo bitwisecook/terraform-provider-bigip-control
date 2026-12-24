@@ -39,14 +39,14 @@ func asmPolicy() schema.Schema {
 			"application_language": schema.StringAttribute{
 				Optional:      true,
 				Description:   "Application language.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"case_insensitive": schema.BoolAttribute{
 				Optional:      true,
 				Computed:      true,
 				Description:   "Case-insensitive.",
 				Default:       booldefault.StaticBool(false),
-				PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"protocol_independent": schema.BoolAttribute{
 				Optional:    true,
@@ -65,7 +65,7 @@ func asmPolicy() schema.Schema {
 				Computed:      true,
 				Description:   "Policy type.",
 				Default:       stringdefault.StaticString("security"),
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"active": schema.BoolAttribute{
 				Computed:    true,

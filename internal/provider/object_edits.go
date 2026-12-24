@@ -121,27 +121,34 @@ func deferredEntries(value attr.Value) bool {
 
 // replaces reports a change that Terraform makes with a replacement. The plugin
 // framework tells it to Terraform, but not to ModifyPlan.
-func replaces(ctx context.Context, attributes map[string]schema.Attribute, previous, planned map[string]attr.Value) bool {
+func replaces(ctx context.Context, attributes map[string]schema.Attribute, configured, previous, planned map[string]attr.Value) bool {
 	for name, attribute := range attributes {
-		var modifiers []planmodifier.Describer
-		switch attribute := attribute.(type) {
-		case schema.StringAttribute:
-			modifiers = describers(attribute.PlanModifiers)
-		case schema.BoolAttribute:
-			modifiers = describers(attribute.PlanModifiers)
-		case schema.Int64Attribute:
-			modifiers = describers(attribute.PlanModifiers)
-		case schema.ListAttribute:
-			modifiers = describers(attribute.PlanModifiers)
-		}
-		replace := slices.ContainsFunc(modifiers, func(modifier planmodifier.Describer) bool {
-			return modifier.Description(ctx) == stringplanmodifier.RequiresReplace().Description(ctx)
-		})
-		if before, after := previous[name], planned[name]; replace && before != nil && after != nil && !before.Equal(after) {
+		before, after := previous[name], planned[name]
+		if before != nil && after != nil && !before.Equal(after) && hasValue(configured[name]) && replaceOnly(ctx, attribute) {
 			return true
 		}
 	}
 	return false
+}
+
+// replaceOnly reports an attribute that only a new object can have.
+func replaceOnly(ctx context.Context, attribute schema.Attribute) bool {
+	var modifiers []planmodifier.Describer
+	switch attribute := attribute.(type) {
+	case schema.StringAttribute:
+		modifiers = describers(attribute.PlanModifiers)
+	case schema.BoolAttribute:
+		modifiers = describers(attribute.PlanModifiers)
+	case schema.Int64Attribute:
+		modifiers = describers(attribute.PlanModifiers)
+	case schema.ListAttribute:
+		modifiers = describers(attribute.PlanModifiers)
+	}
+	return slices.ContainsFunc(modifiers, func(modifier planmodifier.Describer) bool {
+		text := modifier.Description(ctx)
+		return text == stringplanmodifier.RequiresReplace().Description(ctx) ||
+			text == stringplanmodifier.RequiresReplaceIfConfigured().Description(ctx)
+	})
 }
 
 func describers[M planmodifier.Describer](modifiers []M) []planmodifier.Describer {
