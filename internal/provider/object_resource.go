@@ -308,7 +308,11 @@ func (r *objectResource) keepEntries(ctx context.Context, state *tfsdk.State, pr
 			continue
 		}
 		// An error leaves the entries of the device, and the plan shows the difference.
-		if different, err := r.differences(ctx, observed, config); err == nil && len(different) == 0 {
+		different, err := r.differences(ctx, observed, config)
+		if err != nil {
+			diags.AddWarning("Compare BIG-IP entries with the copy", fmt.Sprintf("The state has the entries of the original for %s, "+
+				"because the comparison with the copy failed: %v", name, err))
+		} else if len(different) == 0 {
 			diags.Append(state.SetAttribute(ctx, path.Root(name), before)...)
 		}
 	}
@@ -404,6 +408,7 @@ func (r *objectResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	}
 	if !previous.IsNull() {
 		r.keepUnmanaged(ctx, configured, released, previous, resp)
+		r.keepUnmanagedEntries(ctx, config, planned, previous, resp)
 		// A forced replacement plans the create next, and needs this record.
 		manage(ctx, last, resp.Private, &resp.Diagnostics)
 	}
@@ -471,6 +476,58 @@ func (r *objectResource) keepUnmanaged(ctx context.Context, configured, released
 			continue
 		}
 		if value := previous.Attributes()[name]; hasValue(value) {
+			resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root(name), value)...)
+		}
+	}
+}
+
+// keepUnmanagedEntries does the same for the entries that the state has. The
+// plugin framework makes each computed attribute unknown when an attribute of
+// the object goes to its default, and a set with an unknown value is a change.
+func (r *objectResource) keepUnmanagedEntries(ctx context.Context, config, planned, previous types.Object,
+	resp *resource.ModifyPlanResponse) {
+	for name, definition := range r.spec.Schema().Blocks {
+		block, ok := definition.(schema.SetNestedBlock)
+		if !ok {
+			continue
+		}
+		wanted, ok := planned.Attributes()[name].(types.Set)
+		before, had := previous.Attributes()[name].(types.Set)
+		if !ok || !had || wanted.IsUnknown() || deferredEntries(wanted) {
+			continue
+		}
+		ours, err := collection(before)
+		if err != nil {
+			resp.Diagnostics.AddError("Plan BIG-IP parts", err.Error())
+			return
+		}
+		given, err := collection(config.Attributes()[name])
+		if err != nil {
+			resp.Diagnostics.AddError("Plan BIG-IP parts", err.Error())
+			return
+		}
+		elements := wanted.Elements()
+		for index, raw := range elements {
+			entry := raw.(types.Object)
+			fields := entry.Attributes()
+			key := fields["name"].(types.String).ValueString()
+			earlier, exists := ours[key]
+			if !exists {
+				continue
+			}
+			for field, value := range fields {
+				if value.IsUnknown() && block.NestedObject.Attributes[field].IsComputed() &&
+					!hasValue(given[key][field]) && earlier[field] != nil {
+					fields[field] = earlier[field]
+				}
+			}
+			value, ds := types.ObjectValue(entry.AttributeTypes(ctx), fields)
+			resp.Diagnostics.Append(ds...)
+			elements[index] = value
+		}
+		value, ds := types.SetValue(wanted.ElementType(ctx), elements)
+		resp.Diagnostics.Append(ds...)
+		if !value.Equal(wanted) {
 			resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root(name), value)...)
 		}
 	}
@@ -763,11 +820,22 @@ func (r *objectResource) ImportState(ctx context.Context, req resource.ImportSta
 	// Convert the full state before committing the ownership claim.
 	shape := r.schema().Type().(types.ObjectType)
 	values := project(ctx, shape, r.spec.Fields, observed, &resp.Diagnostics)
+	var left []string
 	for name, value := range values {
 		// No configuration of this resource has the entries yet.
 		if entries, ok := value.(types.Set); ok {
 			values[name] = onlyEntriesOf(ctx, nil, entries, nil, &resp.Diagnostics)
+			if _, block := r.schema().Blocks[name]; block && len(entries.Elements()) != 0 {
+				left = append(left, name)
+			}
 		}
+	}
+	if len(left) != 0 {
+		slices.Sort(left)
+		resp.Diagnostics.AddWarning("Entries that the import leaves out", fmt.Sprintf("%s has entries in: %s. The import does not "+
+			"put them in the state, because no configuration has them yet. Terraform manages an entry after an apply with the entry in "+
+			"the configuration. An entry that you leave out stays on the device, and the plan does not show it.",
+			req.ID, strings.Join(left, ", ")))
 	}
 	values["id"] = types.StringValue(r.client.objectID(req.ID))
 	values["in_sync"] = types.BoolValue(true)

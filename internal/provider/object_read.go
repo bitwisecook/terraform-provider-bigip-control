@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/bitwisecook/bigip-control-rs/bindings/go/adaptor/native"
@@ -273,6 +274,9 @@ func projectField(ctx context.Context, typ attr.Type, field catalogue.Field, obs
 		if text, ok := value.Value.Text(); ok {
 			return types.StringValue(text)
 		}
+		if number, ok := value.Value.Integer(); ok {
+			return types.StringValue(strconv.FormatInt(number, 10))
+		}
 	case basetypes.Int64Type:
 		if n, ok := value.Value.Integer(); ok {
 			return types.Int64Value(n)
@@ -299,7 +303,10 @@ func projectField(ctx context.Context, typ attr.Type, field catalogue.Field, obs
 		diags.Append(resultDiags...)
 		return result
 	}
-	diags.AddError("Read BIG-IP field", fmt.Sprintf("%s has a %s value that cannot be represented as %s", field.ID, value.Value.Kind(), typ))
+	// One such field must not stop the read or the import of the object. A plan
+	// shows a difference if the configuration has the field.
+	diags.AddWarning("Read BIG-IP field", fmt.Sprintf("%s has a %s value that this version of the provider cannot show, "+
+		"because it expects %s. The field stays unset in the state.", field.ID, value.Value.Kind(), typ))
 	return nullValue(ctx, typ, diags)
 }
 

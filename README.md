@@ -573,6 +573,12 @@ it. Terraform ignores each other entry on the device: an import does not put it 
 state, and no plan removes it. In an entry, Terraform changes only the attributes that
 the configuration gives.
 
+The import warns about the entries that it leaves out. To delete such an entry, first apply the
+configuration with the entry in it, and then remove the entry from the configuration.
+
+The name of an entry in `urls` or `websocket_urls` of a WAF policy starts with the protocol, such as
+`http:/index.html` or `wss:/chat`. The plan fails if it does not.
+
 **Older SDK revisions reset settings of pool members.** With an SDK up to `449e3626`,
 a change of an existing pool member over REST reset `description`, `priorityGroup`,
 `connectionLimit` and the own monitor of every member in the pool, and the apply reported

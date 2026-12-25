@@ -8,6 +8,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/bitwisecook/bigip-control-rs/bindings/go/adaptor/native"
@@ -82,6 +83,9 @@ func objectEdits(spec catalogue.Resource, configured, planned, previous map[stri
 		}
 		config.parts[field.ID] = make(map[string]partConfig)
 		for _, part := range slices.Sorted(maps.Keys(wanted)) {
+			if err := checkEntryName(field.Kind, part); err != nil {
+				return config, fmt.Errorf("%s: %w", name, err)
+			}
 			fields, managed, deferred, err := editFields(field.Parts, block.NestedObject.Attributes,
 				configuredParts[part], wanted[part])
 			if err != nil {
@@ -99,6 +103,24 @@ func objectEdits(spec catalogue.Resource, configured, planned, previous map[stri
 		}
 	}
 	return config, nil
+}
+
+// urlNames is the form of the name of a URL entry of a WAF policy. The device
+// refuses another form only after the library has started to write.
+var urlNames = map[string]*regexp.Regexp{
+	"asm/policy/url":           regexp.MustCompile(`^https?:.`),
+	"asm/policy/websocket-url": regexp.MustCompile(`^wss?:.`),
+}
+
+func checkEntryName(kind, name string) error {
+	if form := urlNames[kind]; form != nil && !form.MatchString(name) {
+		example := "http:/index.html or https:/index.html"
+		if kind == "asm/policy/websocket-url" {
+			example = "ws:/chat or wss:/chat"
+		}
+		return fmt.Errorf("the name of the entry %q needs the protocol before the URL, such as %s", name, example)
+	}
+	return nil
 }
 
 // deferredEntries reports a collection whose entries, or the names of its
@@ -223,6 +245,12 @@ func toNative(value attr.Value, form string) (native.Value, error) {
 			return native.Address(value.ValueString()), nil
 		case "endpoint":
 			return native.Endpoint(value.ValueString()), nil
+		case "integer":
+			// The field is a number, or a word such as disabled.
+			if number, err := strconv.ParseInt(value.ValueString(), 10, 64); err == nil {
+				return native.Integer(number), nil
+			}
+			return native.Text(value.ValueString()), nil
 		default:
 			return native.Text(value.ValueString()), nil
 		}
