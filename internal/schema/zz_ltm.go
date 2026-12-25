@@ -806,6 +806,776 @@ func ltmProfileClientSsl() schema.Schema {
 	}
 }
 
+// ltmProfileFastl4 is the schema of `ltm/profile/fastl4`.
+func ltmProfileFastl4() schema.Schema {
+	return schema.Schema{
+		Version:     1,
+		Description: "ltm/profile/fastl4.",
+		Attributes: map[string]schema.Attribute{
+			"id": schema.StringAttribute{
+				Computed:      true,
+				Description:   "The key of the object: its authority and full path.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"name": schema.StringAttribute{
+				Required:      true,
+				Description:   "The full path of the object, such as /Common/web.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"app_service": schema.StringAttribute{
+				Optional:    true,
+				Description: "app-service.",
+			},
+			"client_timeout": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "client-timeout.",
+				Default:     int64default.StaticInt64(30),
+			},
+			"defaults_from": schema.StringAttribute{
+				Optional:    true,
+				Description: "defaults-from.",
+			},
+			"description": schema.StringAttribute{
+				Optional:    true,
+				Description: "description.",
+			},
+			"explicit_flow_migration": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "explicit-flow-migration.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"hardware_syn_cookie": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "hardware-syn-cookie.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"idle_timeout": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "idle-timeout.",
+				Default:     stringdefault.StaticString("300"),
+			},
+			"ip_df_mode": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "ip-df-mode.",
+				Default:     stringdefault.StaticString("preserve"),
+			},
+			"ip_tos_to_client": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "ip-tos-to-client.",
+				Default:     stringdefault.StaticString("65535"),
+			},
+			"ip_tos_to_server": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "ip-tos-to-server.",
+				Default:     stringdefault.StaticString("65535"),
+			},
+			"ip_ttl_mode": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "ip-ttl-mode.",
+				Default:     stringdefault.StaticString("decrement"),
+			},
+			"ip_ttl_v4": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "ip-ttl-v4.",
+				Default:     int64default.StaticInt64(255),
+			},
+			"ip_ttl_v6": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "ip-ttl-v6.",
+				Default:     int64default.StaticInt64(64),
+			},
+			"keep_alive_interval": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "keep-alive-interval.",
+				Default:     stringdefault.StaticString("0"),
+			},
+			"late_binding": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "late-binding.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"link_qos_to_client": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "link-qos-to-client.",
+				Default:     stringdefault.StaticString("65535"),
+			},
+			"link_qos_to_server": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "link-qos-to-server.",
+				Default:     stringdefault.StaticString("65535"),
+			},
+			"loose_close": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "loose-close.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"loose_initialization": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "loose-initialization.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"mss_override": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "mss-override.",
+				Default:     int64default.StaticInt64(0),
+			},
+			"tm_partition": schema.StringAttribute{
+				Optional:    true,
+				Description: "tm-partition.",
+			},
+			"priority_to_client": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "priority-to-client.",
+				Default:     stringdefault.StaticString("65535"),
+			},
+			"priority_to_server": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "priority-to-server.",
+				Default:     stringdefault.StaticString("65535"),
+			},
+			"pva_acceleration": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "pva-acceleration.",
+				Default:     stringdefault.StaticString("full"),
+			},
+			"pva_dynamic_client_packets": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "pva-dynamic-client-packets.",
+				Default:     int64default.StaticInt64(1),
+			},
+			"pva_dynamic_server_packets": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "pva-dynamic-server-packets.",
+				Default:     int64default.StaticInt64(0),
+			},
+			"pva_flow_aging": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "pva-flow-aging.",
+				Default:     stringdefault.StaticString("enabled"),
+			},
+			"pva_flow_evict": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "pva-flow-evict.",
+				Default:     stringdefault.StaticString("enabled"),
+			},
+			"pva_offload_dynamic": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "pva-offload-dynamic.",
+				Default:     stringdefault.StaticString("enabled"),
+			},
+			"pva_offload_state": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "pva-offload-state.",
+				Default:     stringdefault.StaticString("embryonic"),
+			},
+			"reassemble_fragments": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "reassemble-fragments.",
+				Default:     stringdefault.StaticString("enabled"),
+			},
+			"receive_window_size": schema.Int64Attribute{
+				Optional:    true,
+				Description: "receive-window-size.",
+			},
+			"reset_on_timeout": schema.StringAttribute{
+				Optional:    true,
+				Description: "reset-on-timeout.",
+			},
+			"rtt_from_client": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "rtt-from-client.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"rtt_from_server": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "rtt-from-server.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"server_sack": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "server-sack.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"server_timestamp": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "server-timestamp.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"software_syn_cookie": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "software-syn-cookie.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"syn_cookie_enable": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "syn-cookie-enable.",
+				Default:     stringdefault.StaticString("enabled"),
+			},
+			"syn_cookie_whitelist": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "syn-cookie-whitelist.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"tcp_close_timeout": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "tcp-close-timeout.",
+				Default:     stringdefault.StaticString("5"),
+			},
+			"tcp_generate_isn": schema.StringAttribute{
+				Optional:    true,
+				Description: "tcp-generate-isn.",
+			},
+			"tcp_handshake_timeout": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "tcp-handshake-timeout.",
+				Default:     stringdefault.StaticString("5"),
+			},
+			"tcp_strip_sack": schema.StringAttribute{
+				Optional:    true,
+				Description: "tcp-strip-sack.",
+			},
+			"tcp_time_wait_timeout": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "tcp-time-wait-timeout.",
+				Default:     int64default.StaticInt64(0),
+			},
+			"tcp_timestamp_mode": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "tcp-timestamp-mode.",
+				Default:     stringdefault.StaticString("preserve"),
+			},
+			"tcp_wscale_mode": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "tcp-wscale-mode.",
+				Default:     stringdefault.StaticString("preserve"),
+			},
+			"timeout_recovery": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "timeout-recovery.",
+				Default:     stringdefault.StaticString("disconnect"),
+			},
+			"other_pva_clientpkts_threshold": schema.Int64Attribute{
+				Optional:    true,
+				Description: "other-pva-clientpkts-threshold.",
+			},
+			"other_pva_offload_direction": schema.StringAttribute{
+				Optional:    true,
+				Description: "other-pva-offload-direction.",
+			},
+			"other_pva_serverpkts_threshold": schema.Int64Attribute{
+				Optional:    true,
+				Description: "other-pva-serverpkts-threshold.",
+			},
+			"other_pva_whento_offload": schema.StringAttribute{
+				Optional:    true,
+				Description: "other-pva-whento-offload.",
+			},
+			"pva_offload_dynamic_priority": schema.StringAttribute{
+				Optional:    true,
+				Description: "pva-offload-dynamic-priority.",
+			},
+			"pva_offload_initial_priority": schema.StringAttribute{
+				Optional:    true,
+				Description: "pva-offload-initial-priority.",
+			},
+			"reset_on_client_fin": schema.StringAttribute{
+				Optional:    true,
+				Description: "reset-on-client-fin.",
+			},
+			"syn_cookie_dsr_flow_reset_by": schema.StringAttribute{
+				Optional:    true,
+				Description: "syn-cookie-dsr-flow-reset-by.",
+			},
+			"syn_cookie_mss": schema.Int64Attribute{
+				Optional:    true,
+				Description: "syn-cookie-mss.",
+			},
+			"tcp_pva_offload_direction": schema.StringAttribute{
+				Optional:    true,
+				Description: "tcp-pva-offload-direction.",
+			},
+			"tcp_pva_whento_offload": schema.StringAttribute{
+				Optional:    true,
+				Description: "tcp-pva-whento-offload.",
+			},
+		},
+	}
+}
+
+// ltmProfileHttp is the schema of `ltm/profile/http`.
+func ltmProfileHttp() schema.Schema {
+	return schema.Schema{
+		Version:     1,
+		Description: "ltm/profile/http.",
+		Attributes: map[string]schema.Attribute{
+			"id": schema.StringAttribute{
+				Computed:      true,
+				Description:   "The key of the object: its authority and full path.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"name": schema.StringAttribute{
+				Required:      true,
+				Description:   "The full path of the object, such as /Common/web.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"accept_xff": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "accept-xff.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"app_service": schema.StringAttribute{
+				Optional:    true,
+				Description: "app-service.",
+			},
+			"basic_auth_realm": schema.StringAttribute{
+				Optional:    true,
+				Description: "basic-auth-realm.",
+			},
+			"defaults_from": schema.StringAttribute{
+				Optional:    true,
+				Description: "defaults-from.",
+			},
+			"description": schema.StringAttribute{
+				Optional:    true,
+				Description: "description.",
+			},
+			"encrypt_cookies": schema.StringAttribute{
+				Optional:    true,
+				Description: "encrypt-cookies.",
+			},
+			"fallback_host": schema.StringAttribute{
+				Optional:    true,
+				Description: "fallback-host.",
+			},
+			"fallback_status_codes": schema.StringAttribute{
+				Optional:    true,
+				Description: "fallback-status-codes.",
+			},
+			"header_erase": schema.StringAttribute{
+				Optional:    true,
+				Description: "header-erase.",
+			},
+			"header_insert": schema.StringAttribute{
+				Optional:    true,
+				Description: "header-insert.",
+			},
+			"insert_xforwarded_for": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "insert-xforwarded-for.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"lws_separator": schema.StringAttribute{
+				Optional:    true,
+				Description: "lws-separator.",
+			},
+			"lws_width": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "lws-width.",
+				Default:     int64default.StaticInt64(80),
+			},
+			"oneconnect_transformations": schema.StringAttribute{
+				Optional:    true,
+				Description: "oneconnect-transformations.",
+			},
+			"tm_partition": schema.StringAttribute{
+				Optional:    true,
+				Description: "tm-partition.",
+			},
+			"proxy_type": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "proxy-type.",
+				Default:     stringdefault.StaticString("reverse"),
+			},
+			"redirect_rewrite": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "redirect-rewrite.",
+				Default:     stringdefault.StaticString("none"),
+			},
+			"request_chunking": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "request-chunking.",
+				Default:     stringdefault.StaticString("preserve"),
+			},
+			"response_chunking": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "response-chunking.",
+				Default:     stringdefault.StaticString("preserve"),
+			},
+			"response_headers_permitted": schema.StringAttribute{
+				Optional:    true,
+				Description: "response-headers-permitted.",
+			},
+			"server_agent_name": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "server-agent-name.",
+				Default:     stringdefault.StaticString("BigIP"),
+			},
+			"via_host_name": schema.StringAttribute{
+				Optional:    true,
+				Description: "via-host-name.",
+			},
+			"via_request": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "via-request.",
+				Default:     stringdefault.StaticString("preserve"),
+			},
+			"via_response": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "via-response.",
+				Default:     stringdefault.StaticString("preserve"),
+			},
+			"xff_alternative_names": schema.StringAttribute{
+				Optional:    true,
+				Description: "xff-alternative-names.",
+			},
+			"oneconnect_status_reuse": schema.StringAttribute{
+				Optional:    true,
+				Description: "oneconnect-status-reuse.",
+			},
+		},
+	}
+}
+
+// ltmProfileHttpCompression is the schema of `ltm/profile/http-compression`.
+func ltmProfileHttpCompression() schema.Schema {
+	return schema.Schema{
+		Version:     1,
+		Description: "ltm/profile/http-compression.",
+		Attributes: map[string]schema.Attribute{
+			"id": schema.StringAttribute{
+				Computed:      true,
+				Description:   "The key of the object: its authority and full path.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"name": schema.StringAttribute{
+				Required:      true,
+				Description:   "The full path of the object, such as /Common/web.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"allow_http_10": schema.StringAttribute{
+				Optional:    true,
+				Description: "allow-http-10.",
+			},
+			"app_service": schema.StringAttribute{
+				Optional:    true,
+				Description: "app-service.",
+			},
+			"browser_workarounds": schema.StringAttribute{
+				Optional:    true,
+				Description: "browser-workarounds.",
+			},
+			"buffer_size": schema.Int64Attribute{
+				Optional:    true,
+				Description: "buffer-size.",
+			},
+			"content_type_exclude": schema.StringAttribute{
+				Optional:    true,
+				Description: "content-type-exclude.",
+			},
+			"content_type_include": schema.StringAttribute{
+				Optional:    true,
+				Description: "content-type-include.",
+			},
+			"cpu_saver": schema.StringAttribute{
+				Optional:    true,
+				Description: "cpu-saver.",
+			},
+			"cpu_saver_high": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "cpu-saver-high.",
+				Default:     int64default.StaticInt64(90),
+			},
+			"cpu_saver_low": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "cpu-saver-low.",
+				Default:     int64default.StaticInt64(75),
+			},
+			"defaults_from": schema.StringAttribute{
+				Optional:    true,
+				Description: "defaults-from.",
+			},
+			"description": schema.StringAttribute{
+				Optional:    true,
+				Description: "description.",
+			},
+			"gzip_level": schema.Int64Attribute{
+				Optional:    true,
+				Description: "gzip-level.",
+			},
+			"gzip_memory_level": schema.Int64Attribute{
+				Optional:    true,
+				Description: "gzip-memory-level.",
+			},
+			"gzip_window_size": schema.Int64Attribute{
+				Optional:    true,
+				Description: "gzip-window-size.",
+			},
+			"keep_accept_encoding": schema.StringAttribute{
+				Optional:    true,
+				Description: "keep-accept-encoding.",
+			},
+			"method_prefer": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "method-prefer.",
+				Default:     stringdefault.StaticString("deflate"),
+			},
+			"min_size": schema.Int64Attribute{
+				Optional:    true,
+				Description: "min-size.",
+			},
+			"tm_partition": schema.StringAttribute{
+				Optional:    true,
+				Description: "tm-partition.",
+			},
+			"selective": schema.StringAttribute{
+				Optional:    true,
+				Description: "selective.",
+			},
+			"uri_exclude": schema.StringAttribute{
+				Optional:    true,
+				Description: "uri-exclude.",
+			},
+			"uri_include": schema.StringAttribute{
+				Optional:    true,
+				Description: "uri-include.",
+			},
+			"vary_header": schema.StringAttribute{
+				Optional:    true,
+				Description: "vary-header.",
+			},
+		},
+	}
+}
+
+// ltmProfileHttp2 is the schema of `ltm/profile/http2`.
+func ltmProfileHttp2() schema.Schema {
+	return schema.Schema{
+		Version:     1,
+		Description: "ltm/profile/http2.",
+		Attributes: map[string]schema.Attribute{
+			"id": schema.StringAttribute{
+				Computed:      true,
+				Description:   "The key of the object: its authority and full path.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"name": schema.StringAttribute{
+				Required:      true,
+				Description:   "The full path of the object, such as /Common/web.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"activation_modes": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "activation-modes.",
+				Default:     stringdefault.StaticString("alpn npn"),
+			},
+			"app_service": schema.StringAttribute{
+				Optional:    true,
+				Description: "app-service.",
+			},
+			"concurrent_streams_per_connection": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "concurrent-streams-per-connection.",
+				Default:     int64default.StaticInt64(10),
+			},
+			"connection_idle_timeout": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "connection-idle-timeout.",
+				Default:     int64default.StaticInt64(300),
+			},
+			"defaults_from": schema.StringAttribute{
+				Optional:    true,
+				Description: "defaults-from.",
+			},
+			"description": schema.StringAttribute{
+				Optional:    true,
+				Description: "description.",
+			},
+			"enforce_tls_requirements": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "enforce-tls-requirements.",
+				Default:     stringdefault.StaticString("enabled"),
+			},
+			"frame_size": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "frame-size.",
+				Default:     int64default.StaticInt64(2048),
+			},
+			"header_table_size": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "header-table-size.",
+				Default:     int64default.StaticInt64(4096),
+			},
+			"insert_header": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "insert-header.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"insert_header_name": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "insert-header-name.",
+				Default:     stringdefault.StaticString("X-HTTP2-Enabled"),
+			},
+			"tm_partition": schema.StringAttribute{
+				Optional:    true,
+				Description: "tm-partition.",
+			},
+			"receive_window": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "receive-window.",
+				Default:     int64default.StaticInt64(32),
+			},
+			"write_size": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "write-size.",
+				Default:     int64default.StaticInt64(16384),
+			},
+			"include_content_length": schema.StringAttribute{
+				Optional:    true,
+				Description: "include-content-length.",
+			},
+		},
+	}
+}
+
+// ltmProfileOneConnect is the schema of `ltm/profile/one-connect`.
+func ltmProfileOneConnect() schema.Schema {
+	return schema.Schema{
+		Version:     1,
+		Description: "ltm/profile/one-connect.",
+		Attributes: map[string]schema.Attribute{
+			"id": schema.StringAttribute{
+				Computed:      true,
+				Description:   "The key of the object: its authority and full path.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"name": schema.StringAttribute{
+				Required:      true,
+				Description:   "The full path of the object, such as /Common/web.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"app_service": schema.StringAttribute{
+				Optional:    true,
+				Description: "app-service.",
+			},
+			"defaults_from": schema.StringAttribute{
+				Optional:    true,
+				Description: "defaults-from.",
+			},
+			"description": schema.StringAttribute{
+				Optional:    true,
+				Description: "description.",
+			},
+			"idle_timeout_override": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "idle-timeout-override.",
+				Default:     stringdefault.StaticString("0"),
+			},
+			"limit_type": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "limit-type.",
+				Default:     stringdefault.StaticString("none"),
+			},
+			"max_age": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "max-age.",
+				Default:     int64default.StaticInt64(-1),
+			},
+			"max_reuse": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "max-reuse.",
+				Default:     int64default.StaticInt64(-1),
+			},
+			"max_size": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "max-size.",
+				Default:     int64default.StaticInt64(-1),
+			},
+			"tm_partition": schema.StringAttribute{
+				Optional:    true,
+				Description: "tm-partition.",
+			},
+			"share_pools": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "share-pools.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"source_mask": schema.StringAttribute{
+				Optional:    true,
+				Description: "source-mask.",
+			},
+		},
+	}
+}
+
 // ltmProfileServerSsl is the schema of `ltm/profile/server-ssl`.
 func ltmProfileServerSsl() schema.Schema {
 	return schema.Schema{
@@ -846,9 +1616,47 @@ func ltmProfileServerSsl() schema.Schema {
 				Optional:    true,
 				Description: "Ciphers.",
 			},
+			"authenticate": schema.StringAttribute{
+				Optional:    true,
+				Description: "Frequency of server authentication.",
+			},
 			"options": schema.StringAttribute{
 				Optional:    true,
 				Description: "Options.",
+			},
+			"authenticate_depth": schema.Int64Attribute{
+				Optional:    true,
+				Description: "Certificate chain depth.",
+			},
+			"authenticate_name": schema.StringAttribute{
+				Optional:    true,
+				Description: "Name in the certificate of the server.",
+			},
+			"ca_file": schema.StringAttribute{
+				Optional:    true,
+				Description: "Trusted certificate authorities.",
+			},
+			"expire_cert_response_control": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Expired server certificate.",
+				Default:     stringdefault.StaticString("drop"),
+			},
+			"peer_cert_mode": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Server certificate.",
+				Default:     stringdefault.StaticString("ignore"),
+			},
+			"server_name": schema.StringAttribute{
+				Optional:    true,
+				Description: "Server name.",
+			},
+			"untrusted_cert_response_control": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Untrusted server certificate.",
+				Default:     stringdefault.StaticString("drop"),
 			},
 			"alert_timeout": schema.StringAttribute{
 				Optional:    true,
@@ -857,6 +1665,748 @@ func ltmProfileServerSsl() schema.Schema {
 			"description": schema.StringAttribute{
 				Optional:    true,
 				Description: "description.",
+			},
+		},
+	}
+}
+
+// ltmProfileStream is the schema of `ltm/profile/stream`.
+func ltmProfileStream() schema.Schema {
+	return schema.Schema{
+		Version:     1,
+		Description: "ltm/profile/stream.",
+		Attributes: map[string]schema.Attribute{
+			"id": schema.StringAttribute{
+				Computed:      true,
+				Description:   "The key of the object: its authority and full path.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"name": schema.StringAttribute{
+				Required:      true,
+				Description:   "The full path of the object, such as /Common/web.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"app_service": schema.StringAttribute{
+				Optional:    true,
+				Description: "app-service.",
+			},
+			"chunk_size": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "chunk-size.",
+				Default:     int64default.StaticInt64(4096),
+			},
+			"chunking": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "chunking.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"defaults_from": schema.StringAttribute{
+				Optional:    true,
+				Description: "defaults-from.",
+			},
+			"description": schema.StringAttribute{
+				Optional:    true,
+				Description: "description.",
+			},
+			"tm_partition": schema.StringAttribute{
+				Optional:    true,
+				Description: "tm-partition.",
+			},
+			"source": schema.StringAttribute{
+				Optional:    true,
+				Description: "source.",
+			},
+			"tm_target": schema.StringAttribute{
+				Optional:    true,
+				Description: "tm-target.",
+			},
+		},
+	}
+}
+
+// ltmProfileTcp is the schema of `ltm/profile/tcp`.
+func ltmProfileTcp() schema.Schema {
+	return schema.Schema{
+		Version:     1,
+		Description: "ltm/profile/tcp.",
+		Attributes: map[string]schema.Attribute{
+			"id": schema.StringAttribute{
+				Computed:      true,
+				Description:   "The key of the object: its authority and full path.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"name": schema.StringAttribute{
+				Required:      true,
+				Description:   "The full path of the object, such as /Common/web.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"abc": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "abc.",
+				Default:     stringdefault.StaticString("enabled"),
+			},
+			"ack_on_push": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "ack-on-push.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"app_service": schema.StringAttribute{
+				Optional:    true,
+				Description: "app-service.",
+			},
+			"auto_proxy_buffer_size": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "auto-proxy-buffer-size.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"auto_receive_window_size": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "auto-receive-window-size.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"auto_send_buffer_size": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "auto-send-buffer-size.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"close_wait_timeout": schema.Int64Attribute{
+				Optional:    true,
+				Description: "close-wait-timeout.",
+			},
+			"cmetrics_cache": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "cmetrics-cache.",
+				Default:     stringdefault.StaticString("enabled"),
+			},
+			"cmetrics_cache_timeout": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "cmetrics-cache-timeout.",
+				Default:     int64default.StaticInt64(0),
+			},
+			"congestion_control": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "congestion-control.",
+				Default:     stringdefault.StaticString("new-reno"),
+			},
+			"defaults_from": schema.StringAttribute{
+				Optional:    true,
+				Description: "defaults-from.",
+			},
+			"deferred_accept": schema.StringAttribute{
+				Optional:    true,
+				Description: "deferred-accept.",
+			},
+			"delay_window_control": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "delay-window-control.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"delayed_acks": schema.StringAttribute{
+				Optional:    true,
+				Description: "delayed-acks.",
+			},
+			"description": schema.StringAttribute{
+				Optional:    true,
+				Description: "description.",
+			},
+			"dsack": schema.StringAttribute{
+				Optional:    true,
+				Description: "dsack.",
+			},
+			"early_retransmit": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "early-retransmit.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"ecn": schema.StringAttribute{
+				Optional:    true,
+				Description: "ecn.",
+			},
+			"enhanced_loss_recovery": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "enhanced-loss-recovery.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"fast_open": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "fast-open.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"fast_open_cookie_expiration": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "fast-open-cookie-expiration.",
+				Default:     int64default.StaticInt64(21600),
+			},
+			"fin_wait_2_timeout": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "fin-wait-2-timeout.",
+				Default:     int64default.StaticInt64(300),
+			},
+			"fin_wait_timeout": schema.Int64Attribute{
+				Optional:    true,
+				Description: "fin-wait-timeout.",
+			},
+			"hardware_syn_cookie": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "hardware-syn-cookie.",
+				Default:     stringdefault.StaticString("enabled"),
+			},
+			"idle_timeout": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "idle-timeout.",
+				Default:     int64default.StaticInt64(300),
+			},
+			"init_cwnd": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "init-cwnd.",
+				Default:     int64default.StaticInt64(0),
+			},
+			"init_rwnd": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "init-rwnd.",
+				Default:     int64default.StaticInt64(0),
+			},
+			"ip_df_mode": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "ip-df-mode.",
+				Default:     stringdefault.StaticString("pmtu"),
+			},
+			"ip_tos_to_client": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "ip-tos-to-client.",
+				Default:     stringdefault.StaticString("0"),
+			},
+			"ip_ttl_mode": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "ip-ttl-mode.",
+				Default:     stringdefault.StaticString("proxy"),
+			},
+			"ip_ttl_v4": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "ip-ttl-v4.",
+				Default:     int64default.StaticInt64(255),
+			},
+			"ip_ttl_v6": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "ip-ttl-v6.",
+				Default:     int64default.StaticInt64(64),
+			},
+			"keep_alive_interval": schema.Int64Attribute{
+				Optional:    true,
+				Description: "keep-alive-interval.",
+			},
+			"limited_transmit": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "limited-transmit.",
+				Default:     stringdefault.StaticString("enabled"),
+			},
+			"link_qos_to_client": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "link-qos-to-client.",
+				Default:     stringdefault.StaticString("0"),
+			},
+			"max_retrans": schema.Int64Attribute{
+				Optional:    true,
+				Description: "max-retrans.",
+			},
+			"max_segment_size": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "max-segment-size.",
+				Default:     int64default.StaticInt64(1460),
+			},
+			"md5_signature": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "md5-signature.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"minimum_rto": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "minimum-rto.",
+				Default:     int64default.StaticInt64(0),
+			},
+			"mptcp": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "mptcp.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"mptcp_csum": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "mptcp-csum.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"mptcp_csum_verify": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "mptcp-csum-verify.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"mptcp_debug": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "mptcp-debug.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"mptcp_fallback": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "mptcp-fallback.",
+				Default:     stringdefault.StaticString("reset"),
+			},
+			"mptcp_fastjoin": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "mptcp-fastjoin.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"mptcp_idle_timeout": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "mptcp-idle-timeout.",
+				Default:     int64default.StaticInt64(300),
+			},
+			"mptcp_join_max": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "mptcp-join-max.",
+				Default:     int64default.StaticInt64(5),
+			},
+			"mptcp_makeafterbreak": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "mptcp-makeafterbreak.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"mptcp_nojoindssack": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "mptcp-nojoindssack.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"mptcp_rtomax": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "mptcp-rtomax.",
+				Default:     int64default.StaticInt64(5),
+			},
+			"mptcp_rxmitmin": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "mptcp-rxmitmin.",
+				Default:     int64default.StaticInt64(1000),
+			},
+			"mptcp_subflowmax": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "mptcp-subflowmax.",
+				Default:     int64default.StaticInt64(6),
+			},
+			"mptcp_timeout": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "mptcp-timeout.",
+				Default:     int64default.StaticInt64(3600),
+			},
+			"nagle": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "nagle.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"tm_partition": schema.StringAttribute{
+				Optional:    true,
+				Description: "tm-partition.",
+			},
+			"pkt_loss_ignore_burst": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "pkt-loss-ignore-burst.",
+				Default:     int64default.StaticInt64(0),
+			},
+			"pkt_loss_ignore_rate": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "pkt-loss-ignore-rate.",
+				Default:     int64default.StaticInt64(0),
+			},
+			"proxy_buffer_high": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "proxy-buffer-high.",
+				Default:     int64default.StaticInt64(16384),
+			},
+			"proxy_buffer_low": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "proxy-buffer-low.",
+				Default:     int64default.StaticInt64(4096),
+			},
+			"proxy_mss": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "proxy-mss.",
+				Default:     stringdefault.StaticString("enabled"),
+			},
+			"proxy_options": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "proxy-options.",
+				Default:     stringdefault.StaticString("enabled"),
+			},
+			"rate_pace": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "rate-pace.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"rate_pace_max_rate": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "rate-pace-max-rate.",
+				Default:     int64default.StaticInt64(0),
+			},
+			"receive_window_size": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "receive-window-size.",
+				Default:     int64default.StaticInt64(65535),
+			},
+			"reset_on_timeout": schema.StringAttribute{
+				Optional:    true,
+				Description: "reset-on-timeout.",
+			},
+			"rexmt_thresh": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "rexmt-thresh.",
+				Default:     int64default.StaticInt64(3),
+			},
+			"selective_acks": schema.StringAttribute{
+				Optional:    true,
+				Description: "selective-acks.",
+			},
+			"selective_nack": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "selective-nack.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"send_buffer_size": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "send-buffer-size.",
+				Default:     int64default.StaticInt64(65535),
+			},
+			"slow_start": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "slow-start.",
+				Default:     stringdefault.StaticString("enabled"),
+			},
+			"syn_cookie_enable": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "syn-cookie-enable.",
+				Default:     stringdefault.StaticString("enabled"),
+			},
+			"syn_cookie_whitelist": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "syn-cookie-whitelist.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"syn_max_retrans": schema.Int64Attribute{
+				Optional:    true,
+				Description: "syn-max-retrans.",
+			},
+			"syn_rto_base": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "syn-rto-base.",
+				Default:     int64default.StaticInt64(0),
+			},
+			"tail_loss_probe": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "tail-loss-probe.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"tcp_options": schema.StringAttribute{
+				Optional:    true,
+				Description: "tcp-options.",
+			},
+			"time_wait_recycle": schema.StringAttribute{
+				Optional:    true,
+				Description: "time-wait-recycle.",
+			},
+			"time_wait_timeout": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "time-wait-timeout.",
+				Default:     stringdefault.StaticString("2000"),
+			},
+			"timestamps": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "timestamps.",
+				Default:     stringdefault.StaticString("enabled"),
+			},
+			"verified_accept": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "verified-accept.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"zero_window_timeout": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "zero-window-timeout.",
+				Default:     int64default.StaticInt64(20000),
+			},
+			"push_flag": schema.StringAttribute{
+				Optional:    true,
+				Description: "push-flag.",
+			},
+		},
+	}
+}
+
+// ltmProfileUdp is the schema of `ltm/profile/udp`.
+func ltmProfileUdp() schema.Schema {
+	return schema.Schema{
+		Version:     1,
+		Description: "ltm/profile/udp.",
+		Attributes: map[string]schema.Attribute{
+			"id": schema.StringAttribute{
+				Computed:      true,
+				Description:   "The key of the object: its authority and full path.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"name": schema.StringAttribute{
+				Required:      true,
+				Description:   "The full path of the object, such as /Common/web.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"allow_no_payload": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "allow-no-payload.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"app_service": schema.StringAttribute{
+				Optional:    true,
+				Description: "app-service.",
+			},
+			"buffer_max_bytes": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "buffer-max-bytes.",
+				Default:     int64default.StaticInt64(655350),
+			},
+			"buffer_max_packets": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "buffer-max-packets.",
+				Default:     int64default.StaticInt64(0),
+			},
+			"datagram_load_balancing": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "datagram-load-balancing.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"defaults_from": schema.StringAttribute{
+				Optional:    true,
+				Description: "defaults-from.",
+			},
+			"description": schema.StringAttribute{
+				Optional:    true,
+				Description: "description.",
+			},
+			"idle_timeout": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "idle-timeout.",
+				Default:     stringdefault.StaticString("60"),
+			},
+			"ip_df_mode": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "ip-df-mode.",
+				Default:     stringdefault.StaticString("pmtu"),
+			},
+			"ip_tos_to_client": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "ip-tos-to-client.",
+				Default:     stringdefault.StaticString("0"),
+			},
+			"ip_ttl_mode": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "ip-ttl-mode.",
+				Default:     stringdefault.StaticString("proxy"),
+			},
+			"ip_ttl_v4": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "ip-ttl-v4.",
+				Default:     int64default.StaticInt64(255),
+			},
+			"ip_ttl_v6": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "ip-ttl-v6.",
+				Default:     int64default.StaticInt64(64),
+			},
+			"link_qos_to_client": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "link-qos-to-client.",
+				Default:     stringdefault.StaticString("0"),
+			},
+			"no_checksum": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "no-checksum.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"tm_partition": schema.StringAttribute{
+				Optional:    true,
+				Description: "tm-partition.",
+			},
+			"proxy_mss": schema.StringAttribute{
+				Optional:    true,
+				Description: "proxy-mss.",
+			},
+			"send_buffer_size": schema.Int64Attribute{
+				Optional:    true,
+				Description: "send-buffer-size.",
+			},
+		},
+	}
+}
+
+// ltmProfileWebAcceleration is the schema of `ltm/profile/web-acceleration`.
+func ltmProfileWebAcceleration() schema.Schema {
+	return schema.Schema{
+		Version:     1,
+		Description: "ltm/profile/web-acceleration.",
+		Attributes: map[string]schema.Attribute{
+			"id": schema.StringAttribute{
+				Computed:      true,
+				Description:   "The key of the object: its authority and full path.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"name": schema.StringAttribute{
+				Required:      true,
+				Description:   "The full path of the object, such as /Common/web.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"app_service": schema.StringAttribute{
+				Optional:    true,
+				Description: "app-service.",
+			},
+			"applications": schema.StringAttribute{
+				Optional:    true,
+				Description: "applications.",
+			},
+			"cache_aging_rate": schema.Int64Attribute{
+				Optional:    true,
+				Description: "cache-aging-rate.",
+			},
+			"cache_client_cache_control_mode": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "cache-client-cache-control-mode.",
+				Default:     stringdefault.StaticString("none"),
+			},
+			"cache_insert_age_header": schema.StringAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "cache-insert-age-header.",
+				Default:     stringdefault.StaticString("disabled"),
+			},
+			"cache_max_age": schema.Int64Attribute{
+				Optional:    true,
+				Description: "cache-max-age.",
+			},
+			"cache_max_entries": schema.Int64Attribute{
+				Optional:    true,
+				Description: "cache-max-entries.",
+			},
+			"cache_object_max_size": schema.Int64Attribute{
+				Optional:    true,
+				Description: "cache-object-max-size.",
+			},
+			"cache_object_min_size": schema.Int64Attribute{
+				Optional:    true,
+				Description: "cache-object-min-size.",
+			},
+			"cache_size": schema.Int64Attribute{
+				Optional:    true,
+				Description: "cache-size.",
+			},
+			"cache_uri_exclude": schema.StringAttribute{
+				Optional:    true,
+				Description: "cache-uri-exclude.",
+			},
+			"cache_uri_include": schema.StringAttribute{
+				Optional:    true,
+				Description: "cache-uri-include.",
+			},
+			"cache_uri_include_override": schema.StringAttribute{
+				Optional:    true,
+				Description: "cache-uri-include-override.",
+			},
+			"cache_uri_pinned": schema.StringAttribute{
+				Optional:    true,
+				Description: "cache-uri-pinned.",
+			},
+			"defaults_from": schema.StringAttribute{
+				Optional:    true,
+				Description: "defaults-from.",
+			},
+			"metadata_cache_max_size": schema.Int64Attribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "metadata-cache-max-size.",
+				Default:     int64default.StaticInt64(25),
+			},
+			"tm_partition": schema.StringAttribute{
+				Optional:    true,
+				Description: "tm-partition.",
 			},
 		},
 	}
@@ -1167,7 +2717,7 @@ func ltmVirtual() schema.Schema {
 						"context": schema.StringAttribute{
 							Optional:    true,
 							Computed:    true,
-							Description: "context.",
+							Description: "Side of the connection.",
 						},
 					},
 				},

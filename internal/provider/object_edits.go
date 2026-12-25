@@ -6,7 +6,9 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/bitwisecook/bigip-control-rs/bindings/go/adaptor/native"
 	catalogue "github.com/bitwisecook/terraform-provider-bigip-control/internal/schema"
@@ -287,13 +289,12 @@ func (config objectConfig) draft(tx *native.Transaction, key native.Key, observe
 		entries := config.parts[field]
 		for _, name := range slices.Sorted(maps.Keys(entries)) {
 			part := entries[name]
-			var existing *native.Observation
-			if observed != nil {
-				for _, item := range observed.Parts() {
-					if item.Name == name && (part.kind == "" || item.Observation.Key().Kind == part.kind) {
-						existing = item.Observation
-						break
-					}
+			existing := entryOf(observed, part.kind, name)
+			// The entry can be there as a copy, with the name of the copy.
+			at := name
+			if existing != nil {
+				if copied := existing.Key().Name; copied != "" {
+					at = copied
 				}
 			}
 			if part.fields == nil {
@@ -312,7 +313,7 @@ func (config objectConfig) draft(tx *native.Transaction, key native.Key, observe
 			}
 			for _, id := range part.managed {
 				value, set := part.fields[id]
-				at := []string{field, name, id}
+				at := []string{field, at, id}
 				if set && value.Kind() == native.PendingValue {
 					if err := tx.Pending(key, at, knownAfterApply); err != nil {
 						return err
@@ -328,6 +329,58 @@ func (config objectConfig) draft(tx *native.Transaction, key native.Key, observe
 		}
 	}
 	return nil
+}
+
+// entryOf finds the entry of a name in an object, or the copy in its place.
+func entryOf(observed *native.Observation, kind, name string) *native.Observation {
+	if observed == nil {
+		return nil
+	}
+	var names []string
+	byName := make(map[string]*native.Observation)
+	for _, item := range observed.Parts() {
+		if kind == "" || item.Observation.Key().Kind == kind {
+			names = append(names, entryName(item))
+			byName[entryName(item)] = item.Observation
+		}
+	}
+	if found := byName[name]; found != nil {
+		return found
+	}
+	return byName[copyOf(kind, name, names)]
+}
+
+// entryName is the name of an entry in its collection. The SDK can put the
+// collection before it in the name of the part.
+func entryName(part native.Part) string {
+	if name := part.Observation.Key().Name; name != "" {
+		return name
+	}
+	return part.Name
+}
+
+// copySuffix is what the library adds to the name of an original for its copy.
+var copySuffix = regexp.MustCompile(`^_g[0-9a-fA-F]{12}$`)
+
+// copyOf returns the copy of an Access profile that a virtual server has in place
+// of the profile, or "". The configuration still names the original, and only a
+// revert of the run that made the copy gives the original its traffic again.
+func copyOf(kind, name string, names []string) string {
+	if kind != "ltm/virtual/profiles" || slices.Contains(names, name) {
+		return ""
+	}
+	found := ""
+	for _, one := range names {
+		suffix, ok := strings.CutPrefix(one, name)
+		if !ok || !copySuffix.MatchString(suffix) {
+			continue
+		}
+		if found != "" {
+			return ""
+		}
+		found = one
+	}
+	return found
 }
 
 // addEntry adds an absent entry. Converge accepts a value that comes later, and

@@ -25,7 +25,9 @@ func TestThePlanShowsTheIAppsLXLifecycle(t *testing.T) {
 				"inputProperties":[{"id":"password","value":"fixture-protected-input"}]}`)}, nil
 		case req.Method == "GET" && req.Target == "/mgmt/shared/iapp/blocks":
 			return &transport.Response{Status: 200, Body: []byte(`{"totalItems":0,"items":[]}`)}, nil
-
+		case req.Method == "GET" && req.Target == "/mgmt/shared/iapp/blocks/91f50c46-cbc2-45cc-a086-e9ef9383eb3e":
+			return &transport.Response{Status: 200, Body: []byte(`{"id":"91f50c46-cbc2-45cc-a086-e9ef9383eb3e","name":"template",
+				"state":"TEMPLATE","generation":9,"inputProperties":[]}`)}, nil
 		case req.Method == "GET" && req.Target == "/mgmt/tm/sys/version":
 			return &transport.Response{Status: 200, Body: []byte(`{"entries":{"version":{"nestedStats":{"entries":{
 				"Version":{"description":"21.1.0.4"},"Build":{"description":"0.0.3"}

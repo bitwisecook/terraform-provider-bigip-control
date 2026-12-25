@@ -2,10 +2,13 @@
 name: Provider
 
 on:
+  # A change of documents only starts no run.
   push:
     branches: [main]
     tags: ['v*']
+    paths-ignore: ['**.md']
   pull_request:
+    paths-ignore: ['**.md']
   workflow_dispatch:
 
 permissions:

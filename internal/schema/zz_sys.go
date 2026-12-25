@@ -57,7 +57,7 @@ func sysFileSslCert() schema.Schema {
 				Computed:    true,
 				Description: "Issuer.",
 			},
-			"expiration_date": schema.Int64Attribute{
+			"not_after": schema.Int64Attribute{
 				Computed:    true,
 				Description: "Expires. Unit: seconds since 1970.",
 			},
@@ -85,6 +85,22 @@ func sysFileSslCert() schema.Schema {
 				Computed:    true,
 				Description: "System path.",
 			},
+			"serial_number": schema.StringAttribute{
+				Computed:    true,
+				Description: "Serial number.",
+			},
+			"subject_alternative_name": schema.StringAttribute{
+				Computed:    true,
+				Description: "Subject alternative names.",
+			},
+			"not_before": schema.Int64Attribute{
+				Computed:    true,
+				Description: "Valid from. Unit: seconds since 1970.",
+			},
+			"public_key": schema.StringAttribute{
+				Computed:    true,
+				Description: "Digest of the public key.",
+			},
 			"bundle_certificates": schema.SetNestedAttribute{
 				Computed:    true,
 				Description: "Certificates in the bundle.",
@@ -102,9 +118,9 @@ func sysFileSslCert() schema.Schema {
 							Computed:    true,
 							Description: "issuer.",
 						},
-						"expiration_date": schema.Int64Attribute{
+						"not_after": schema.Int64Attribute{
 							Computed:    true,
-							Description: "expiration-date.",
+							Description: "not-after.",
 						},
 						"key_type": schema.StringAttribute{
 							Computed:    true,
@@ -121,6 +137,22 @@ func sysFileSslCert() schema.Schema {
 						"fingerprint": schema.StringAttribute{
 							Computed:    true,
 							Description: "fingerprint.",
+						},
+						"serial_number": schema.StringAttribute{
+							Computed:    true,
+							Description: "Serial number.",
+						},
+						"subject_alternative_name": schema.StringAttribute{
+							Computed:    true,
+							Description: "Subject alternative names.",
+						},
+						"not_before": schema.Int64Attribute{
+							Computed:    true,
+							Description: "Valid from. Unit: seconds since 1970.",
+						},
+						"public_key": schema.StringAttribute{
+							Computed:    true,
+							Description: "Digest of the public key.",
 						},
 					},
 				},

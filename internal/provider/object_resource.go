@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -199,6 +200,12 @@ func (r *objectResource) draft(ctx context.Context, in input, deleting, creating
 		}
 	}
 
+	if !deleting && observed != nil && hasCopies(r.spec.Kind) {
+		if err := r.client.refuseEntriesOfCopy(ctx, observed, config); err != nil {
+			return proposal{}, false, err
+		}
+	}
+
 	tx, err := device.Transaction("")
 	if err != nil {
 		return proposal{}, false, err
@@ -238,6 +245,10 @@ func (r *objectResource) draft(ctx context.Context, in input, deleting, creating
 // draftDelete reviews the removal of an object and keeps it in the private
 // part of the plan, where Delete finds it.
 func (r *objectResource) draftDelete(ctx context.Context, name string, accept bool, resp *resource.ModifyPlanResponse) {
+	if err := r.client.refuseDeleteWithCopy(ctx, r.spec.Kind, name); err != nil {
+		resp.Diagnostics.AddError("Delete BIG-IP object", err.Error())
+		return
+	}
 	in := input{Name: name, Engine: "object", Irreversible: accept, Document: "delete"}
 	reviewed, _, err := r.draft(ctx, in, true, false, objectConfig{})
 	if err != nil {
@@ -282,6 +293,27 @@ func (r *objectResource) remember(ctx context.Context, config tfsdk.Config, priv
 
 // deferPlan leaves the computed attributes unknown. Terraform plans the resource
 // again during apply, when it knows each input, and that plan has the preview.
+// keepEntries keeps the entries of the state that the SDK finds equal. After a
+// change through a copy, the original on the device still has the old entries.
+func (r *objectResource) keepEntries(ctx context.Context, state *tfsdk.State, previous, current types.Object,
+	observed *native.Observation, diags *diag.Diagnostics) {
+	for name, field := range r.spec.Fields {
+		before, after := previous.Attributes()[name], current.Attributes()[name]
+		if field.Kind == "" || !hasValue(before) || after == nil || before.Equal(after) {
+			continue
+		}
+		only := map[string]attr.Value{name: before}
+		config, err := objectEdits(r.spec, only, only, nil, nil)
+		if err != nil {
+			continue
+		}
+		// An error leaves the entries of the device, and the plan shows the difference.
+		if different, err := r.differences(ctx, observed, config); err == nil && len(different) == 0 {
+			diags.Append(state.SetAttribute(ctx, path.Root(name), before)...)
+		}
+	}
+}
+
 // refuseReplacement stops a replacement that can break traffic. An iRule that
 // uses an external data group still names it between the delete and the create,
 // and no device check has shown what happens then.
@@ -495,6 +527,9 @@ func (r *objectResource) keepSpelling(ctx context.Context, state *tfsdk.State, p
 			kept[name] = before
 		}
 	}
+	if hasCopies(r.spec.Kind) {
+		r.keepEntries(ctx, state, previous, current, observed, diags)
+	}
 	fields, managed, _, err := editFields(r.spec.Fields, attributes, kept, kept)
 	if err != nil || len(fields) == 0 {
 		return
@@ -565,7 +600,8 @@ func (r *objectResource) refresh(ctx context.Context, state *tfsdk.State, base t
 		if apply && !previous.IsUnknown() {
 			if wanted, ok := previous.(types.Set); ok && len(wanted.Elements()) != 0 {
 				value := projectField(ctx, shape.AttrTypes[name], field, observed, diags)
-				values[name] = fillPartReadback(ctx, wanted, value.(types.Set), diags)
+				actual := withOriginalNames(ctx, field.Kind, wanted, value.(types.Set), diags)
+				values[name] = fillPartReadback(ctx, wanted, actual, diags)
 			}
 			continue
 		}
@@ -581,6 +617,7 @@ func (r *objectResource) refresh(ctx context.Context, state *tfsdk.State, base t
 		if entries, ok := value.(types.Set); ok {
 			// A collection without a block is read-only, so all its entries are the device's.
 			if block, ok := spec.Blocks[name].(schema.SetNestedBlock); ok {
+				entries = withOriginalNames(ctx, field.Kind, previous, entries, diags)
 				value = onlyEntriesOf(ctx, previous, entries, block.NestedObject.Attributes, diags)
 			}
 		}
@@ -628,6 +665,47 @@ func onlyEntriesOf(ctx context.Context, state attr.Value, entries types.Set,
 		kept = append(kept, value)
 	}
 	result, ds := types.SetValue(entries.ElementType(ctx), kept)
+	diags.Append(ds...)
+	return result
+}
+
+// withOriginalNames gives an entry that is the copy of a configured one the name
+// of the configuration. Without that, each plan would add the original again.
+func withOriginalNames(ctx context.Context, kind string, configured attr.Value, entries types.Set, diags *diag.Diagnostics) types.Set {
+	ours, err := collection(configured)
+	if err != nil {
+		diags.AddError("Read BIG-IP parts", err.Error())
+		return entries
+	}
+	actual, err := collection(entries)
+	if err != nil {
+		diags.AddError("Read BIG-IP parts", err.Error())
+		return entries
+	}
+	names := slices.Collect(maps.Keys(actual))
+	originals := make(map[string]string)
+	for name := range ours {
+		if copied := copyOf(kind, name, names); copied != "" {
+			originals[copied] = name
+		}
+	}
+	if len(originals) == 0 {
+		return entries
+	}
+	elements := entries.Elements()
+	for index, raw := range elements {
+		item := raw.(types.Object)
+		fields := item.Attributes()
+		original, ok := originals[fields["name"].(types.String).ValueString()]
+		if !ok {
+			continue
+		}
+		fields["name"] = types.StringValue(original)
+		value, ds := types.ObjectValue(item.AttributeTypes(ctx), fields)
+		diags.Append(ds...)
+		elements[index] = value
+	}
+	result, ds := types.SetValue(entries.ElementType(ctx), elements)
 	diags.Append(ds...)
 	return result
 }

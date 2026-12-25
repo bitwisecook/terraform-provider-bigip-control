@@ -596,7 +596,7 @@ func TestAReadOnlyCollectionComesFromTheDevice(t *testing.T) {
 		}
 		return &transport.Response{Status: 404, Body: []byte(`{"code":404,"message":"not found"}`)}, nil
 	})
-	opened := fixtureClient(t, t.TempDir(), exchange, true)
+	opened := fixtureClient(t, t.TempDir(), exchange, false)
 	const certificate = "bigipcontrol_sys_file_ssl_cert.web"
 	provider := `
 provider "bigipcontrol" {

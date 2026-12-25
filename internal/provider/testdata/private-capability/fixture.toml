@@ -264,3 +264,75 @@ driver = "rest"
 route = "route:rest-object:1"
 version = "21.1.0.4"
 build = "0.0.3"
+
+[[capability]]
+id = "ltm/profile/fastl4#create@terraform-fixture"
+operation = "create"
+kind = "ltm/profile/fastl4"
+driver = "rest"
+route = "route:rest-object:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "ltm/profile/http-compression#create@terraform-fixture"
+operation = "create"
+kind = "ltm/profile/http-compression"
+driver = "rest"
+route = "route:rest-object:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "ltm/profile/http2#create@terraform-fixture"
+operation = "create"
+kind = "ltm/profile/http2"
+driver = "rest"
+route = "route:rest-object:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "ltm/profile/one-connect#create@terraform-fixture"
+operation = "create"
+kind = "ltm/profile/one-connect"
+driver = "rest"
+route = "route:rest-object:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "ltm/profile/stream#create@terraform-fixture"
+operation = "create"
+kind = "ltm/profile/stream"
+driver = "rest"
+route = "route:rest-object:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "ltm/profile/tcp#create@terraform-fixture"
+operation = "create"
+kind = "ltm/profile/tcp"
+driver = "rest"
+route = "route:rest-object:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "ltm/profile/udp#create@terraform-fixture"
+operation = "create"
+kind = "ltm/profile/udp"
+driver = "rest"
+route = "route:rest-object:1"
+version = "21.1.0.4"
+build = "0.0.3"
+
+[[capability]]
+id = "ltm/profile/web-acceleration#create@terraform-fixture"
+operation = "create"
+kind = "ltm/profile/web-acceleration"
+driver = "rest"
+route = "route:rest-object:1"
+version = "21.1.0.4"
+build = "0.0.3"

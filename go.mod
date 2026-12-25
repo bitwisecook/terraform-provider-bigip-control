@@ -1,6 +1,6 @@
 module github.com/bitwisecook/terraform-provider-bigip-control
 
-go 1.25.8
+go 1.26.0
 
 require (
 	github.com/bitwisecook/bigip-control-rs/bindings/go v0.0.0

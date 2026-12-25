@@ -131,6 +131,74 @@ func asmPolicy() schema.Schema {
 				Optional:    true,
 				Description: "Learning mode.",
 			},
+			"allowed_response_codes": schema.StringAttribute{
+				Optional:    true,
+				Description: "Allowed response status codes. One code on each line. The order has no meaning.",
+			},
+			"custom_xff_headers": schema.StringAttribute{
+				Optional:    true,
+				Description: "Custom XFF headers. One header on each line. The order has no meaning.",
+			},
+			"use_dynamic_session_id_in_url": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Dynamic session ID in the URL.",
+			},
+			"dynamic_session_id_in_url": schema.StringAttribute{
+				Optional:    true,
+				Description: "Regular expression of a dynamic session ID. BIG-IP keeps it only while use-dynamic-session-id-in-url is true.",
+			},
+			"dynamic_session_id_description": schema.StringAttribute{
+				Optional:    true,
+				Description: "Description of the dynamic session ID. BIG-IP keeps it only while use-dynamic-session-id-in-url is true.",
+			},
+			"auto_apply_frequency": schema.StringAttribute{
+				Optional:    true,
+				Description: "Automatic apply: frequency.",
+			},
+			"auto_apply_on_all_days": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Automatic apply: on all days. BIG-IP keeps it only while auto-apply-frequency is scheduled.",
+			},
+			"auto_apply_on_mondays": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Automatic apply: on Mondays. BIG-IP keeps it only while auto-apply-frequency is scheduled and auto-apply-on-all-days is false.",
+			},
+			"auto_apply_on_tuesdays": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Automatic apply: on Tuesdays. BIG-IP keeps it only while auto-apply-frequency is scheduled and auto-apply-on-all-days is false.",
+			},
+			"auto_apply_on_wednesdays": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Automatic apply: on Wednesdays. BIG-IP keeps it only while auto-apply-frequency is scheduled and auto-apply-on-all-days is false.",
+			},
+			"auto_apply_on_thursdays": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Automatic apply: on Thursdays. BIG-IP keeps it only while auto-apply-frequency is scheduled and auto-apply-on-all-days is false.",
+			},
+			"auto_apply_on_fridays": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Automatic apply: on Fridays. BIG-IP keeps it only while auto-apply-frequency is scheduled and auto-apply-on-all-days is false.",
+			},
+			"auto_apply_on_saturdays": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Automatic apply: on Saturdays. BIG-IP keeps it only while auto-apply-frequency is scheduled and auto-apply-on-all-days is false.",
+			},
+			"auto_apply_on_sundays": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Automatic apply: on Sundays. BIG-IP keeps it only while auto-apply-frequency is scheduled and auto-apply-on-all-days is false.",
+			},
+			"auto_apply_at_all_times": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Automatic apply: at all times. BIG-IP keeps it only while auto-apply-frequency is scheduled.",
+			},
+			"auto_apply_start_time": schema.StringAttribute{
+				Optional:    true,
+				Description: "Automatic apply: start time, as HH:MM. BIG-IP keeps it only while auto-apply-frequency is scheduled and auto-apply-at-all-times is false.",
+			},
+			"auto_apply_end_time": schema.StringAttribute{
+				Optional:    true,
+				Description: "Automatic apply: end time, as HH:MM. BIG-IP keeps it only while auto-apply-frequency is scheduled and auto-apply-at-all-times is false.",
+			},
 			"minimum_accuracy_for_auto_added_signatures": schema.StringAttribute{
 				Optional:    true,
 				Description: "Minimum accuracy of signatures that are added automatically.",
@@ -179,6 +247,26 @@ func asmPolicy() schema.Schema {
 				Optional:    true,
 				Description: "Data guard: last digits of a social security number to show.",
 			},
+			"data_guard_enforcement_urls": schema.StringAttribute{
+				Optional:    true,
+				Description: "Data guard: URLs of the list. One URL on each line. data-guard-enforcement-mode tells what the list does.",
+			},
+			"data_guard_custom_pattern_list": schema.StringAttribute{
+				Optional:    true,
+				Description: "Data guard: custom patterns to protect. One regular expression on each line. BIG-IP keeps it only while data-guard-custom-patterns is true.",
+			},
+			"data_guard_first_custom_characters_to_expose": schema.Int64Attribute{
+				Optional:    true,
+				Description: "Data guard: first characters of a custom pattern to show. BIG-IP keeps it only while data-guard-custom-patterns is true.",
+			},
+			"data_guard_last_custom_characters_to_expose": schema.Int64Attribute{
+				Optional:    true,
+				Description: "Data guard: last characters of a custom pattern to show. BIG-IP keeps it only while data-guard-custom-patterns is true.",
+			},
+			"data_guard_exception_pattern_list": schema.StringAttribute{
+				Optional:    true,
+				Description: "Data guard: patterns that it does not protect. One regular expression on each line. BIG-IP keeps it only while data-guard-exception-patterns is true.",
+			},
 			"csrf_protection_enabled": schema.BoolAttribute{
 				Optional:    true,
 				Description: "CSRF protection.",
@@ -190,6 +278,54 @@ func asmPolicy() schema.Schema {
 			"csrf_ssl_only": schema.BoolAttribute{
 				Optional:    true,
 				Description: "CSRF protection for HTTPS only.",
+			},
+			"login_enforcement_authenticated_urls": schema.StringAttribute{
+				Optional:    true,
+				Description: "Login enforcement: URLs that need a login. One URL on each line.",
+			},
+			"login_enforcement_expiration_time": schema.Int64Attribute{
+				Optional:    true,
+				Description: "Login enforcement: expiration time, in seconds.",
+			},
+			"data_guard_file_content_formats": schema.StringAttribute{
+				Optional:    true,
+				Description: "Data Guard: file formats. The name of one format on each line. The order has no meaning.",
+			},
+			"logout_urls": schema.StringAttribute{
+				Optional:    true,
+				Description: "Logout pages. One page on each line: the URL, then the text that the request has and the text that it does not have, or -, such as https:/logout bye -. A space in a text is %20. The order has no meaning.",
+			},
+			"ip_intelligence": schema.BoolAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "IP address intelligence.",
+				Default:     booldefault.StaticBool(false),
+			},
+			"ip_intelligence_categories": schema.StringAttribute{
+				Optional:    true,
+				Description: "IP address intelligence: categories. One category on each line: its name, then alarm and block as true or false. A space in a name is %20. BIG-IP keeps a category that has no line. The order has no meaning.",
+			},
+			"redirection_protection": schema.BoolAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Redirection protection.",
+				Default:     booldefault.StaticBool(false),
+			},
+			"deception_by_attack_type": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Deception response pages by attack type.",
+			},
+			"deception_custom_responses": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Custom deception response pages.",
+			},
+			"deception_server_technology": schema.StringAttribute{
+				Optional:    true,
+				Description: "Server technology of the deception response pages.",
+			},
+			"deception_status_codes": schema.StringAttribute{
+				Optional:    true,
+				Description: "Status codes of the deception response pages. One code on each line. The order has no meaning.",
 			},
 		},
 		Blocks: map[string]schema.Block{
@@ -226,7 +362,7 @@ func asmPolicy() schema.Schema {
 						"is_allowed": schema.BoolAttribute{
 							Optional:    true,
 							Computed:    true,
-							Description: "Allowed.",
+							Description: "Allowed. Only for a new entry. To change it, delete the entry and add it again.",
 						},
 						"perform_staging": schema.BoolAttribute{
 							Optional:    true,
@@ -241,6 +377,126 @@ func asmPolicy() schema.Schema {
 							Optional:    true,
 							Computed:    true,
 							Description: "Clickjacking protection.",
+						},
+						"disallow_file_upload_of_executables": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Refuse an upload of an executable file.",
+						},
+						"mandatory_body": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Body is mandatory.",
+						},
+						"override_methods": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Override the methods of the policy.",
+						},
+						"wildcard_includes_slash": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Wildcard matches a slash. Only a wildcard has it.",
+						},
+						"cors_enforcement_mode": schema.StringAttribute{
+							Optional:    true,
+							Description: "HTML5 cross-domain requests: enforcement.",
+						},
+						"rendering_in_frames": schema.StringAttribute{
+							Optional:    true,
+							Description: "Allow rendering in frames.",
+						},
+						"rendering_in_frames_only_from": schema.StringAttribute{
+							Optional:    true,
+							Description: "Allow rendering in frames of this URL.",
+						},
+						"method_overrides": schema.StringAttribute{
+							Optional:    true,
+							Description: "Overridden methods. One method on each line, with true to allow it, such as DELETE false. The order has no meaning.",
+						},
+						"metachars_check": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Check characters on this URL. Only a wildcard has it.",
+						},
+						"metachar_overrides": schema.StringAttribute{
+							Optional:    true,
+							Description: "Overridden characters. One character on each line, with true to allow it, such as 0x3c true. The order has no meaning.",
+						},
+						"content_profiles": schema.StringAttribute{
+							Optional:    true,
+							Description: "Header-based content profiles. One profile on each line: the header, its value, the type, the name of the profile or -, and the decoding of Base64. A space in a value is %20. The last line is the default, such as * * form-data - disabled.",
+						},
+						"positional_parameters": schema.StringAttribute{
+							Optional:    true,
+							Description: "Positional parameters. One parameter on each line: the number of the segment of the URL, and the name. Only a wildcard has it. The order has no meaning.",
+						},
+						"flows_to_this_url_check": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Check flows to this URL. Only an explicit URL has it.",
+						},
+						"is_entry_point": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Entry point.",
+						},
+						"is_referrer": schema.BoolAttribute{
+							Optional:    true,
+							Description: "URL is a referrer.",
+						},
+						"can_change_domain_cookie": schema.BoolAttribute{
+							Optional:    true,
+							Description: "URL can change the domain cookie.",
+						},
+						"dynamic_flows": schema.StringAttribute{
+							Optional:    true,
+							Description: "Dynamic flows. One flow on each line: the prefix, the regular expression and the suffix. A space in a value is %20, and a quote is %22. The order has no meaning.",
+						},
+						"access_profile": schema.StringAttribute{
+							Optional:    true,
+							Description: "Access profile.",
+						},
+						"cors_allow_origins_mode": schema.StringAttribute{
+							Optional:    true,
+							Description: "HTML5 cross-domain requests: change of the allowed origins.",
+						},
+						"cors_allowed_origins": schema.StringAttribute{
+							Optional:    true,
+							Description: "HTML5 cross-domain requests: allowed origins. One origin on each line: the protocol, the name, the port and true for its subdomains, such as https one.example 8443 true. The order has no meaning.",
+						},
+						"cors_check_allowed_methods": schema.BoolAttribute{
+							Optional:    true,
+							Description: "HTML5 cross-domain requests: replace the allowed methods.",
+						},
+						"cors_allowed_methods": schema.StringAttribute{
+							Optional:    true,
+							Description: "HTML5 cross-domain requests: allowed methods. One method on each line. The order has no meaning.",
+						},
+						"cors_check_allowed_headers": schema.BoolAttribute{
+							Optional:    true,
+							Description: "HTML5 cross-domain requests: replace the allowed headers.",
+						},
+						"cors_allowed_headers": schema.StringAttribute{
+							Optional:    true,
+							Description: "HTML5 cross-domain requests: allowed headers. One header on each line. The order has no meaning.",
+						},
+						"cors_check_exposed_headers": schema.BoolAttribute{
+							Optional:    true,
+							Description: "HTML5 cross-domain requests: replace the exposed headers.",
+						},
+						"cors_exposed_headers": schema.StringAttribute{
+							Optional:    true,
+							Description: "HTML5 cross-domain requests: exposed headers. One header on each line. The order has no meaning.",
+						},
+						"cors_check_credentials": schema.BoolAttribute{
+							Optional:    true,
+							Description: "HTML5 cross-domain requests: replace the credentials.",
+						},
+						"cors_allow_credentials": schema.BoolAttribute{
+							Optional:    true,
+							Description: "HTML5 cross-domain requests: allow credentials.",
+						},
+						"cors_check_maximum_age": schema.BoolAttribute{
+							Optional:    true,
+							Description: "HTML5 cross-domain requests: replace the maximum age.",
+						},
+						"cors_maximum_age": schema.Int64Attribute{
+							Optional:    true,
+							Description: "HTML5 cross-domain requests: maximum age, in seconds.",
 						},
 					},
 				},
@@ -261,6 +517,11 @@ func asmPolicy() schema.Schema {
 							Optional:    true,
 							Computed:    true,
 							Description: "Type. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"mandatory": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Mandatory. Only an explicit parameter has it.",
 						},
 						"level": schema.StringAttribute{
 							Optional:    true,
@@ -570,6 +831,1138 @@ func asmPolicy() schema.Schema {
 						},
 					},
 				},
+			},
+			"disallowed_geolocations": schema.SetNestedBlock{
+				Description: "Disallowed geolocations. Each country that is not here is allowed.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"country_code": schema.StringAttribute{
+							Optional:    true,
+							Description: "Country code. The ISO code, such as NZ. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"country_name": schema.StringAttribute{
+							Computed:    true,
+							Description: "Country.",
+						},
+					},
+				},
+			},
+			"server_technologies": schema.SetNestedBlock{
+				Description: "Server technologies.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"server_technology": schema.StringAttribute{
+							Optional:    true,
+							Description: "Server technology. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+					},
+				},
+			},
+			"xml_profiles": schema.SetNestedBlock{
+				Description: "XML profiles.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"name_value": schema.StringAttribute{
+							Optional:    true,
+							Description: "Profile name. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"description": schema.StringAttribute{
+							Optional:    true,
+							Description: "Description.",
+						},
+						"inspect_soap_attachments": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Inspect SOAP attachments with antivirus. The GUI shows the profile as protected only when attachments-in-soap-messages is true too.",
+						},
+						"attachments_in_soap_messages": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Allow attachments in SOAP messages.",
+						},
+					},
+				},
+			},
+			"websocket_urls": schema.SetNestedBlock{
+				Description: "WebSocket URLs.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"protocol": schema.StringAttribute{
+							Optional:    true,
+							Description: "Protocol. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"name_value": schema.StringAttribute{
+							Optional:    true,
+							Description: "WebSocket URL. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"type": schema.StringAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Type. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"description": schema.StringAttribute{
+							Optional:    true,
+							Description: "Description.",
+						},
+						"is_allowed": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Allowed. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"perform_staging": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Staging.",
+						},
+						"attack_signatures_check": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Check attack signatures.",
+						},
+						"check_payload": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Check the payload of messages.",
+						},
+						"allow_text_message": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Allow plain text messages.",
+						},
+						"allow_json_message": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Allow JSON messages.",
+						},
+						"allow_binary_message": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Allow binary messages.",
+						},
+						"unsupported_extensions": schema.StringAttribute{
+							Optional:    true,
+							Description: "Action on an extension that is not supported.",
+						},
+						"check_message_frame_max_size": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Check the largest size of a message frame.",
+						},
+						"message_frame_max_size": schema.Int64Attribute{
+							Optional:    true,
+							Description: "Largest size of a message frame, in bytes.",
+						},
+						"check_message_frame_max_count": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Check the largest number of frames of a message.",
+						},
+						"message_frame_max_count": schema.Int64Attribute{
+							Optional:    true,
+							Description: "Largest number of frames of a message.",
+						},
+						"check_binary_message_max_size": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Check the largest size of a binary message. The service gives it only while allow-binary-message is true.",
+						},
+						"binary_message_max_size": schema.Int64Attribute{
+							Optional:    true,
+							Description: "Largest size of a binary message, in bytes. The service gives it only while allow-binary-message is true.",
+						},
+						"wildcard_includes_slash": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Wildcard matches a slash. Only a wildcard has it.",
+						},
+						"cors_enforcement_mode": schema.StringAttribute{
+							Optional:    true,
+							Description: "HTML5 cross-domain requests: enforcement.",
+						},
+						"cors_allowed_origins": schema.StringAttribute{
+							Optional:    true,
+							Description: "HTML5 cross-domain requests: allowed origins. One origin on each line: the protocol, the name, the port and true for its subdomains, such as https one.example 8443 true. The order has no meaning.",
+						},
+						"metachars_check": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Check characters on this URL. Only a wildcard has it.",
+						},
+						"metachar_overrides": schema.StringAttribute{
+							Optional:    true,
+							Description: "Overridden characters. One character on each line, with true to allow it, such as 0x3c true. The order has no meaning.",
+						},
+						"json_profile": schema.StringAttribute{
+							Optional:    true,
+							Description: "JSON profile.",
+						},
+						"plain_text_profile": schema.StringAttribute{
+							Optional:    true,
+							Description: "Plain text profile.",
+						},
+					},
+				},
+			},
+			"login_pages": schema.SetNestedBlock{
+				Description: "Login pages.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"url": schema.StringAttribute{
+							Optional:    true,
+							Description: "Login URL. The name of a URL of the policy, such as https:/login. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"authentication_type": schema.StringAttribute{
+							Optional:    true,
+							Description: "Authentication type.",
+						},
+						"username_parameter_name": schema.StringAttribute{
+							Optional:    true,
+							Description: "Username parameter name.",
+						},
+						"password_parameter_name": schema.StringAttribute{
+							Optional:    true,
+							Description: "Password parameter name.",
+						},
+						"username_regex": schema.StringAttribute{
+							Optional:    true,
+							Description: "Regular expression of the username. With one group. BIG-IP uses it only with the authentication type request-body.",
+						},
+						"password_regex": schema.StringAttribute{
+							Optional:    true,
+							Description: "Regular expression of the password. With one group. BIG-IP uses it only with the authentication type request-body.",
+						},
+						"response_contains": schema.StringAttribute{
+							Optional:    true,
+							Description: "Access validation: text that the response must have.",
+						},
+						"response_omits": schema.StringAttribute{
+							Optional:    true,
+							Description: "Access validation: text that the response must not have.",
+						},
+						"response_http_status": schema.StringAttribute{
+							Optional:    true,
+							Description: "Access validation: status code that the response must have.",
+						},
+						"response_http_status_omits": schema.StringAttribute{
+							Optional:    true,
+							Description: "Access validation: status codes that the response must not have. One code on each line.",
+						},
+						"header_contains": schema.StringAttribute{
+							Optional:    true,
+							Description: "Access validation: header that the response must have.",
+						},
+						"header_contains_match_condition": schema.StringAttribute{
+							Optional:    true,
+							Description: "Access validation: match of the header that the response must have.",
+						},
+						"header_omits": schema.StringAttribute{
+							Optional:    true,
+							Description: "Access validation: header that the response must not have.",
+						},
+						"header_omits_match_condition": schema.StringAttribute{
+							Optional:    true,
+							Description: "Access validation: match of the header that the response must not have.",
+						},
+						"cookie_contains": schema.StringAttribute{
+							Optional:    true,
+							Description: "Access validation: domain cookie that the response must have.",
+						},
+						"parameter_contains": schema.StringAttribute{
+							Optional:    true,
+							Description: "Access validation: parameter that the page must have.",
+						},
+						"is_referenced": schema.BoolAttribute{
+							Computed:    true,
+							Description: "In use.",
+						},
+					},
+				},
+			},
+			"brute_force_protections": schema.SetNestedBlock{
+				Description: "Brute force protection.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"url": schema.StringAttribute{
+							Optional:    true,
+							Description: "Login page. The name of a URL of the policy, such as https:/login, or default. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"for_all_login_pages": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Protect all login pages. Only the entry default has it.",
+						},
+						"same_user_enabled": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Username: on.",
+						},
+						"same_user_action": schema.StringAttribute{
+							Optional:    true,
+							Description: "Username: action.",
+						},
+						"same_user_threshold": schema.Int64Attribute{
+							Optional:    true,
+							Description: "Username: threshold.",
+						},
+						"same_device_id_enabled": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Device ID: on.",
+						},
+						"same_device_id_action": schema.StringAttribute{
+							Optional:    true,
+							Description: "Device ID: action.",
+						},
+						"same_device_id_threshold": schema.Int64Attribute{
+							Optional:    true,
+							Description: "Device ID: threshold.",
+						},
+						"same_ip_enabled": schema.BoolAttribute{
+							Optional:    true,
+							Description: "IP address: on.",
+						},
+						"same_ip_action": schema.StringAttribute{
+							Optional:    true,
+							Description: "IP address: action.",
+						},
+						"same_ip_threshold": schema.Int64Attribute{
+							Optional:    true,
+							Description: "IP address: threshold.",
+						},
+						"client_side_integrity_bypass_enabled": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Client-side integrity bypass: on.",
+						},
+						"client_side_integrity_bypass_action": schema.StringAttribute{
+							Optional:    true,
+							Description: "Client-side integrity bypass: action.",
+						},
+						"client_side_integrity_bypass_threshold": schema.Int64Attribute{
+							Optional:    true,
+							Description: "Client-side integrity bypass: threshold.",
+						},
+						"captcha_bypass_enabled": schema.BoolAttribute{
+							Optional:    true,
+							Description: "CAPTCHA bypass: on.",
+						},
+						"captcha_bypass_action": schema.StringAttribute{
+							Optional:    true,
+							Description: "CAPTCHA bypass: action.",
+						},
+						"captcha_bypass_threshold": schema.Int64Attribute{
+							Optional:    true,
+							Description: "CAPTCHA bypass: threshold.",
+						},
+						"leaked_credentials_enabled": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Leaked credentials: on.",
+						},
+						"leaked_credentials_action": schema.StringAttribute{
+							Optional:    true,
+							Description: "Leaked credentials: action.",
+						},
+						"distributed_attack_action": schema.StringAttribute{
+							Optional:    true,
+							Description: "Distributed attack: action.",
+						},
+						"detect_distributed_attack": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Distributed attack: detect a distributed attack.",
+						},
+						"failed_login_attempts_rate": schema.Int64Attribute{
+							Optional:    true,
+							Description: "Distributed attack: failed logins that show an attack.",
+						},
+						"detect_credential_stuffing": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Distributed attack: detect credential stuffing.",
+						},
+						"credential_stuffing_matches": schema.Int64Attribute{
+							Optional:    true,
+							Description: "Distributed attack: matches that show credential stuffing.",
+						},
+						"measurement_period": schema.Int64Attribute{
+							Optional:    true,
+							Description: "Measurement period, in seconds.",
+						},
+						"source_based_detection_period": schema.Int64Attribute{
+							Optional:    true,
+							Description: "Detection period of a source, in seconds.",
+						},
+						"re_enable_login_after": schema.Int64Attribute{
+							Optional:    true,
+							Description: "Time until a login is possible again, in seconds.",
+						},
+						"prevention_duration": schema.StringAttribute{
+							Optional:    true,
+							Description: "Duration of the prevention, in seconds. The service gives this number as text.",
+						},
+					},
+				},
+			},
+			"navigation_parameters": schema.SetNestedBlock{
+				Description: "Navigation parameters.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"url": schema.StringAttribute{
+							Optional:    true,
+							Description: "URL. The path of the URL, without the protocol. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"name_value": schema.StringAttribute{
+							Optional:    true,
+							Description: "Navigation parameter. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+					},
+				},
+			},
+			"flows": schema.SetNestedBlock{
+				Description: "Flows.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"from_url": schema.StringAttribute{
+							Optional:    true,
+							Description: "From URL. A URL such as https:/a, or - for an entry point. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"to_url": schema.StringAttribute{
+							Optional:    true,
+							Description: "To URL. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"method": schema.StringAttribute{
+							Optional:    true,
+							Description: "Method. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"allow_query_string": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Allow a query string.",
+						},
+						"check_query_string": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Check the query string.",
+						},
+						"allow_post_data": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Allow POST data.",
+						},
+						"check_post_data": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Check POST data.",
+						},
+						"frame_index": schema.Int64Attribute{
+							Optional:    true,
+							Description: "Frame target.",
+						},
+					},
+				},
+			},
+			"url_parameters": schema.SetNestedBlock{
+				Description: "Parameters of a URL.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"url": schema.StringAttribute{
+							Optional:    true,
+							Description: "URL. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"name_value": schema.StringAttribute{
+							Optional:    true,
+							Description: "Parameter name. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"type": schema.StringAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Type. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"mandatory": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Mandatory. Only an explicit parameter has it.",
+						},
+						"value_type": schema.StringAttribute{
+							Optional:    true,
+							Description: "Parameter value type.",
+						},
+						"parameter_location": schema.StringAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Parameter location.",
+						},
+						"perform_staging": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Staging.",
+						},
+						"sensitive_parameter": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Sensitive parameter.",
+						},
+						"allow_empty_value": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Allow empty value.",
+						},
+						"allow_repeated_parameter_name": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Allow repeated occurrences.",
+						},
+						"attack_signatures_check": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Check attack signatures.",
+						},
+						"check_max_value_length": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Check maximum length.",
+						},
+						"check_metachars": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Check characters on this parameter name. Only a wildcard has it.",
+						},
+					},
+				},
+			},
+			"flow_parameters": schema.SetNestedBlock{
+				Description: "Parameters of a flow.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"from_url": schema.StringAttribute{
+							Optional:    true,
+							Description: "From URL. A URL such as https:/a, or - for an entry point. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"to_url": schema.StringAttribute{
+							Optional:    true,
+							Description: "To URL. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"method": schema.StringAttribute{
+							Optional:    true,
+							Description: "Method. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"name_value": schema.StringAttribute{
+							Optional:    true,
+							Description: "Parameter name. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"type": schema.StringAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Type. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"mandatory": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Mandatory. Only an explicit parameter has it.",
+						},
+						"value_type": schema.StringAttribute{
+							Optional:    true,
+							Description: "Parameter value type.",
+						},
+						"parameter_location": schema.StringAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Parameter location.",
+						},
+						"perform_staging": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Staging.",
+						},
+						"sensitive_parameter": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Sensitive parameter.",
+						},
+						"allow_empty_value": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Allow empty value.",
+						},
+						"allow_repeated_parameter_name": schema.BoolAttribute{
+							Optional:    true,
+							Description: "Allow repeated occurrences.",
+						},
+						"attack_signatures_check": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Check attack signatures.",
+						},
+						"check_max_value_length": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Check maximum length.",
+						},
+						"check_metachars": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Check characters on this parameter name. Only a wildcard has it.",
+						},
+					},
+				},
+			},
+			"access_profiles": schema.SetNestedBlock{
+				Description: "Access profiles.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"name_value": schema.StringAttribute{
+							Optional:    true,
+							Description: "Profile name. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"type": schema.StringAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Type. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"description": schema.StringAttribute{
+							Optional:    true,
+							Description: "Description.",
+						},
+						"location_in": schema.StringAttribute{
+							Optional:    true,
+							Description: "Location of the access token.",
+						},
+						"location_name": schema.StringAttribute{
+							Optional:    true,
+							Description: "Name of the header or the parameter with the access token. BIG-IP takes only authorization for a header.",
+						},
+						"enforce_maximum_length": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Enforce the maximum length.",
+						},
+						"maximum_length": schema.Int64Attribute{
+							Optional:    true,
+							Description: "Maximum length.",
+						},
+						"enforce_validity_period": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Enforce the validity period.",
+						},
+						"verify_digital_signature": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Verify the digital signature.",
+						},
+						"key_files": schema.StringAttribute{
+							Optional:    true,
+							Description: "Key files. One file on each line: its name, and its content with %20 for a space, %22 for a quote and %0A for a line end. The content is a JSON Web Key Set, in which each key is RSA and has its certificate chain, x5c.",
+						},
+						"username_extraction": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Extract the user name.",
+						},
+						"username_extraction_claim": schema.StringAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Claim with the user name.",
+						},
+						"username_extraction_mandatory": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "User name is mandatory.",
+						},
+					},
+				},
+			},
+			"ip_exceptions": schema.SetNestedBlock{
+				Description: "IP address exceptions.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"address": schema.StringAttribute{
+							Optional:    true,
+							Description: "IP address. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"mask": schema.StringAttribute{
+							Optional:    true,
+							Description: "Netmask. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"description": schema.StringAttribute{
+							Optional:    true,
+							Description: "Description.",
+						},
+						"block_requests": schema.StringAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Block this IP address.",
+						},
+						"ignore_anomalies": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Ignore in anomaly detection.",
+						},
+						"ignore_ip_reputation": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Ignore the IP address intelligence.",
+						},
+						"never_learn_requests": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Never learn the traffic.",
+						},
+						"never_log_requests": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Never log the traffic.",
+						},
+						"trusted_by_policy_builder": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Policy Builder trusted IP address.",
+						},
+					},
+				},
+			},
+			"redirection_domains": schema.SetNestedBlock{
+				Description: "Redirection domains.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"name_value": schema.StringAttribute{
+							Optional:    true,
+							Description: "Domain name. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"type": schema.StringAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Type. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"include_subdomains": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Include subdomains.",
+						},
+					},
+				},
+			},
+			"csrf_urls": schema.SetNestedBlock{
+				Description: "CSRF URLs.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"method": schema.StringAttribute{
+							Optional:    true,
+							Description: "Method. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"url": schema.StringAttribute{
+							Optional:    true,
+							Description: "URL. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"enforcement_action": schema.StringAttribute{
+							Optional:    true,
+							Description: "Enforcement action.",
+						},
+						"required_parameters": schema.StringAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Required parameters.",
+						},
+						"parameters_list": schema.StringAttribute{
+							Optional:    true,
+							Description: "Parameters. One parameter on each line.",
+						},
+					},
+				},
+			},
+			"ssrf_hosts": schema.SetNestedBlock{
+				Description: "SSRF hosts.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"host": schema.StringAttribute{
+							Optional:    true,
+							Description: "Host. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"action": schema.StringAttribute{
+							Optional:    true,
+							Description: "Action.",
+						},
+					},
+				},
+			},
+			"webhooks": schema.SetNestedBlock{
+				Description: "Webhooks.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"name_value": schema.StringAttribute{
+							Optional:    true,
+							Description: "Name. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"trigger_event": schema.StringAttribute{
+							Optional:    true,
+							Description: "Trigger event.",
+						},
+						"url": schema.StringAttribute{
+							Optional:    true,
+							Description: "URL.",
+						},
+						"content_type": schema.StringAttribute{
+							Optional:    true,
+							Description: "Content type.",
+						},
+						"body": schema.StringAttribute{
+							Optional:    true,
+							Description: "Body.",
+						},
+					},
+				},
+			},
+			"response_pages": schema.SetNestedBlock{
+				Description: "Response pages.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"type": schema.StringAttribute{
+							Optional:    true,
+							Description: "Type. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"action": schema.StringAttribute{
+							Optional:    true,
+							Description: "Response type.",
+						},
+						"header": schema.StringAttribute{
+							Optional:    true,
+							Description: "Response headers.",
+						},
+						"content": schema.StringAttribute{
+							Optional:    true,
+							Description: "Response body.",
+						},
+						"redirect_url": schema.StringAttribute{
+							Optional:    true,
+							Description: "Redirect URL.",
+						},
+						"ajax_enabled": schema.BoolAttribute{
+							Optional:    true,
+							Description: "AJAX blocking behaviour.",
+						},
+						"ajax_action": schema.StringAttribute{
+							Optional:    true,
+							Description: "AJAX response.",
+						},
+						"ajax_popup_message": schema.StringAttribute{
+							Optional:    true,
+							Description: "AJAX popup message.",
+						},
+						"ajax_custom_content": schema.StringAttribute{
+							Optional:    true,
+							Description: "AJAX custom response.",
+						},
+						"ajax_redirect_url": schema.StringAttribute{
+							Optional:    true,
+							Description: "AJAX redirect URL.",
+						},
+					},
+				},
+			},
+			"deception_response_pages": schema.SetNestedBlock{
+				Description: "Deception response pages.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"status_code": schema.StringAttribute{
+							Optional:    true,
+							Description: "Status code. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"headers": schema.StringAttribute{
+							Optional:    true,
+							Description: "Response headers.",
+						},
+						"body": schema.StringAttribute{
+							Optional:    true,
+							Description: "Response body.",
+						},
+					},
+				},
+			},
+			"microservices": schema.SetNestedBlock{
+				Description: "Microservices.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"host_name": schema.StringAttribute{
+							Optional:    true,
+							Description: "Host name. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"host_name_type": schema.StringAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Type of the host name. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"url": schema.StringAttribute{
+							Optional:    true,
+							Description: "URL. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"url_type": schema.StringAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Type of the URL. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"wildcard_includes_slash": schema.BoolAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Wildcard matches a slash. Only a wildcard URL has it.",
+						},
+						"description": schema.StringAttribute{
+							Optional:    true,
+							Description: "Description.",
+						},
+						"enforcement_mode": schema.StringAttribute{
+							Optional:    true,
+							Computed:    true,
+							Description: "Enforcement mode.",
+						},
+						"violation_overrides": schema.StringAttribute{
+							Optional:    true,
+							Description: "Overridden violations. One violation on each line: its name, then alarm, block and learn as true or false. The order has no meaning.",
+						},
+						"evasion_overrides": schema.StringAttribute{
+							Optional:    true,
+							Description: "Overridden evasion techniques. One technique on each line: its description, then enabled and learn as true or false, and its limit, or - if it has none. Multiple%20decoding needs its limit, such as maxDecodingPasses=3. A space in a description is %20. The order has no meaning.",
+						},
+						"http_protocol_overrides": schema.StringAttribute{
+							Optional:    true,
+							Description: "Overridden HTTP protocol checks. One check on each line: its description, then enabled and learn as true or false, and its limit, or - if it has none. The checks of a maximum number need maxCookies, maxHeaders or maxParams, such as maxParams=500. A space in a description is %20. The order has no meaning.",
+						},
+					},
+				},
+			},
+			"sections": schema.SetNestedBlock{
+				Description: "Inheritance of the sections.",
+				NestedObject: schema.NestedBlockObject{
+					Attributes: map[string]schema.Attribute{
+						"name": schema.StringAttribute{
+							Required:    true,
+							Description: "The name of the part.",
+						},
+						"type": schema.StringAttribute{
+							Optional:    true,
+							Description: "Section. Only for a new entry. To change it, delete the entry and add it again.",
+						},
+						"parent_inheritance_status": schema.StringAttribute{
+							Optional:    true,
+							Description: "Inheritance. A parent policy sets it.",
+						},
+						"child_inheritance_status": schema.StringAttribute{
+							Optional:    true,
+							Description: "Inheritance in the child policy. A child policy sets it.",
+						},
+						"comment": schema.StringAttribute{
+							Optional:    true,
+							Description: "Comment. Only a child policy has it.",
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
+// asmSignatureSets is the schema of `asm/signature-sets`.
+func asmSignatureSets() schema.Schema {
+	return schema.Schema{
+		Version:     1,
+		Description: "Signature set.",
+		Attributes: map[string]schema.Attribute{
+			"id": schema.StringAttribute{
+				Computed:      true,
+				Description:   "The key of the object: its authority and full path.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"name": schema.StringAttribute{
+				Required:      true,
+				Description:   "The full path of the object, such as /Common/web.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"name_value": schema.StringAttribute{
+				Optional:      true,
+				Description:   "Name.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
+			},
+			"user_defined": schema.BoolAttribute{
+				Computed:    true,
+				Description: "User-defined.",
+			},
+			"type": schema.StringAttribute{
+				Optional:      true,
+				Computed:      true,
+				Description:   "Type.",
+				Default:       stringdefault.StaticString("filter-based"),
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
+			},
+			"default_alarm": schema.BoolAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Default blocking actions: alarm.",
+				Default:     booldefault.StaticBool(true),
+			},
+			"default_block": schema.BoolAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Default blocking actions: block.",
+				Default:     booldefault.StaticBool(true),
+			},
+			"default_learn": schema.BoolAttribute{
+				Optional:    true,
+				Computed:    true,
+				Description: "Default blocking actions: learn.",
+				Default:     booldefault.StaticBool(true),
+			},
+			"assign_to_policy_by_default": schema.BoolAttribute{
+				Optional:    true,
+				Description: "Assign to policy by default.",
+			},
+			"systems": schema.StringAttribute{
+				Optional:    true,
+				Description: "Systems. One system on each line. A space in a name is %20. Only a filter-based set has it. The order has no meaning.",
+			},
+			"filter_signature_type": schema.StringAttribute{
+				Optional:    true,
+				Description: "Filter: apply to.",
+			},
+			"filter_risk": schema.StringAttribute{
+				Optional:    true,
+				Description: "Filter: comparison of the risk.",
+			},
+			"filter_risk_value": schema.StringAttribute{
+				Optional:    true,
+				Description: "Filter: risk.",
+			},
+			"filter_accuracy": schema.StringAttribute{
+				Optional:    true,
+				Description: "Filter: comparison of the accuracy.",
+			},
+			"filter_accuracy_value": schema.StringAttribute{
+				Optional:    true,
+				Description: "Filter: accuracy.",
+			},
+			"filter_user_defined": schema.StringAttribute{
+				Optional:    true,
+				Description: "Filter: user-defined.",
+			},
+			"signatures": schema.StringAttribute{
+				Optional:    true,
+				Description: "Signatures. The name of one signature on each line. Only a manual set has it. The order has no meaning.",
+			},
+		},
+	}
+}
+
+// asmSignatures is the schema of `asm/signatures`.
+func asmSignatures() schema.Schema {
+	return schema.Schema{
+		Version:     1,
+		Description: "Attack signature.",
+		Attributes: map[string]schema.Attribute{
+			"id": schema.StringAttribute{
+				Computed:      true,
+				Description:   "The key of the object: its authority and full path.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"name": schema.StringAttribute{
+				Required:      true,
+				Description:   "The full path of the object, such as /Common/web.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"name_value": schema.StringAttribute{
+				Optional:      true,
+				Description:   "Name.",
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured()},
+			},
+			"user_defined": schema.BoolAttribute{
+				Computed:    true,
+				Description: "User-defined.",
+			},
+			"signature_type": schema.StringAttribute{
+				Optional:    true,
+				Description: "Apply to.",
+			},
+			"attack_type": schema.StringAttribute{
+				Optional:    true,
+				Description: "Attack type.",
+			},
+			"systems": schema.StringAttribute{
+				Optional:    true,
+				Description: "Systems. One system on each line. A space in a name is %20. The order has no meaning.",
+			},
+			"accuracy": schema.StringAttribute{
+				Optional:    true,
+				Description: "Accuracy.",
+			},
+			"risk": schema.StringAttribute{
+				Optional:    true,
+				Description: "Risk.",
+			},
+			"description": schema.StringAttribute{
+				Optional:    true,
+				Description: "Description.",
+			},
+			"rule": schema.StringAttribute{
+				Optional:    true,
+				Description: "Rule.",
+			},
+			"keywords": schema.StringAttribute{
+				Computed:    true,
+				Description: "Keywords of the rule. BIG-IP reads them from the rule. One keyword on each line: the comparison, the context, true to match the case, and the value. A space in a value is %20.",
+			},
+			"tag": schema.StringAttribute{
+				Computed:    true,
+				Description: "Tag. BIG-IP 21.1.0.4 answers 200 to a change of the tag, and keeps the old one.",
 			},
 		},
 	}

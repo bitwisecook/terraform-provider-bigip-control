@@ -9,6 +9,7 @@ The object schemas are generated from the catalogue: `bigip-control-generate ter
 `internal/schema/zz_*.go` come from the catalogue. Make them again, or check them, from bigip-control-rs:
 
 ```bash
+# Run this in the SDK checkout. With `--check` it only compares the files.
 cargo run -p bigip-control-generator --bin bigip-control-generate -- terraform ../terraform-provider-bigip-control [--check]
 ```
 
@@ -19,10 +20,15 @@ revision that it is built and tested with. The scripts use the checkout next to
 this repository, or the one that `BIGIP_CONTROL_SDK` names.
 
 ```bash
+# Get the SDK revision that `sdk.rev` names.
 tools/sdk.sh fetch
+# Build the library for a release.
 tools/sdk.sh build
+# Build the library for the tests. Never put this one in a package.
 tools/sdk.sh fixture
+# Run the checks and the tests with both libraries. They need no device.
 tools/test.sh
+# Make the package of this version for this computer.
 tools/package.sh 0.1.0
 ```
 
@@ -47,9 +53,11 @@ With a record:
 - the push of `bigipcontrol_config_sync` to a device group
 - `bigipcontrol_workload`: `native` for the object kinds of the list, `iapp` and `iapps_lx`
 - LTM: nodes, pools and members, HTTP and TCP monitors, HTTP and SSL profiles,
-  virtual servers and their profiles, iRules, policies and cipher rules
+  virtual servers and their profiles, iRules, policies, cipher rules and cipher groups
+- the certificate entries of a client SSL profile
+- `tmsh` scripts, and WAF signatures and signature sets
 - in a workload document also: the LTM policies of a virtual server, the rules of an LTM
-  policy, and the records of an internal data group
+  policy, and internal data groups with their records
 - DNS iRules, the entries of a DNS server, of an A pool and of an A wide IP, tunnels
   and ZoneRunner objects
 - a change, but no create, of an access profile, an access policy or its items, and
@@ -58,9 +66,8 @@ With a record:
 Without a record, so refused for now:
 
 - `bigipcontrol_onboarding`: `do`
-- a certificate entry and a passphrase of an SSL profile
-- a new firewall policy, external data groups and cipher groups
-- the removal of the data of a data group record. A record without data can get data
+- a passphrase of an SSL profile
+- a new firewall policy and external data groups
 
 `catalogue/capabilities.toml` of the SDK has the full list.
 
@@ -79,11 +86,16 @@ alternative name. The certificate that a new BIG-IP makes for itself normally
 does not have it, so give the device its own certificate first.
 
 ```hcl
+# These values tell the provider how to reach one device.
 provider "bigipcontrol" {
+  # The certificate of the device must have this name.
   endpoint  = "bigip.example.net:443"
+  # This is your name for the device. The state and the journal use it.
   authority = "edge"
   username  = "automation"
+  # The provider records each change in this folder. Keep it between runs.
   journal   = "/var/lib/bigip-control/journal"
+  # Only the authorities in this file are trusted.
   ca_file   = "company-ca.pem"
 }
 ```
@@ -93,6 +105,7 @@ licensed version, platform, end date and service-check date. Fields the device
 does not report are null.
 
 ```hcl
+# This block only reads the licence status. It changes nothing.
 data "bigipcontrol_license_status" "running" {}
 ```
 
@@ -103,6 +116,7 @@ access the revisions. Read each peer through its own provider instance
 when checking group convergence.
 
 ```hcl
+# This block only reads the state of one device group.
 data "bigipcontrol_config_sync_group" "edge" {
   group = "/Common/edge"
 }
@@ -117,15 +131,22 @@ resources that manage those peers. The primary endpoint still reads
 its password from `BIGIP_PASSWORD`.
 
 ```hcl
+# This resource pushes the configuration of one device to the others in its group.
 resource "bigipcontrol_config_sync" "edge" {
+  # The same request ID always means the same push. A new release needs a new ID.
   request_id = "edge-release-17"
+  # A device that receives the push can also save it. This line accepts that.
   accept_receiving_save = true
   intent = jsonencode({
+    # The configuration of this device goes to the other devices.
     writer   = "edge-a"
+    # The push stops if the group does not have this revision.
     previous = var.prior_revision
     target = {
       group    = "/Common/edge"
+      # This maps each name in the provider to the device name on the BIG-IP.
       peers    = { edge-a = "/Common/edge-a.example.com", edge-b = "/Common/edge-b.example.com" }
+      # The push stops if the writer does not have this revision.
       expected = var.writer_revision
     }
   })
@@ -145,6 +166,7 @@ The provider is `bitwisecook/bigip-control`, and its resource types start with
 `required_providers` block, Terraform looks for another provider.
 
 ```hcl
+# Terraform finds the provider with this source address.
 terraform {
   required_providers {
     bigipcontrol = {
@@ -153,25 +175,33 @@ terraform {
   }
 }
 
+# These values tell the provider how to reach the device.
 provider "bigipcontrol" {
   endpoint  = "edge.example.net:443"
   authority = "edge"
   username  = "automation"
+  # The provider records each change in this folder. Keep it between runs.
   journal   = "/var/lib/bigip-control/edge"
 }
 
+# First, the device gets the LTM module.
 resource "bigipcontrol_onboarding" "edge" {
   name                = "edge-ltm"
   engine              = "native"
   module              = "ltm"
+  # This is the share of memory that BIG-IP gives the module.
   level               = "nominal"
+  # Provisioning restarts services, and no step undoes that. This line accepts it.
   accept_irreversible = true
 }
 
+# Then the workload makes its objects on the same device.
 resource "bigipcontrol_workload" "checkout" {
   name       = "checkout"
   document   = file("checkout.yaml")
+  # The document names a role. This line gives the role a device.
   placement  = { edge = "edge" }
+  # The objects need the module. Thus the workload waits for it.
   depends_on = [bigipcontrol_onboarding.edge]
 }
 ```
@@ -220,12 +250,17 @@ variable named by `replacement_env`. Use two dedicated variables and set
 `password_version` to an immutable version of the pair.
 
 ```hcl
+# Use this resource one time, for a password that the device calls expired.
 resource "bigipcontrol_onboarding" "bootstrap" {
   name                = "edge-password"
+  # This engine signs in with the old password and sets the new one.
   engine              = "first_contact"
+  # These are names of environment variables. The passwords are not in this file.
   bootstrap_env       = "EDGE_BOOTSTRAP_PASSWORD"
   replacement_env     = "EDGE_REPLACEMENT_PASSWORD"
+  # Change this name when you change the two passwords.
   password_version    = "initial-v1"
+  # The library cannot give the old password back. This line accepts that.
   accept_irreversible = true
 }
 ```
@@ -249,11 +284,15 @@ Extension package changes use the onboarding resource with
 `.rpm` suffix.
 
 ```hcl
+# The RPM file must already be in the downloads folder of the device.
 resource "bigipcontrol_onboarding" "worker" {
   name                = "edge-worker"
+  # This engine installs, upgrades or removes an extension package.
   engine              = "extension"
   package_action      = "install"
+  # Give the full name of the package, without `.rpm`.
   package_name        = "example-worker-1.2.0-0001.noarch"
+  # The library cannot undo the installation. This line accepts that.
   accept_irreversible = true
 }
 ```
@@ -274,10 +313,13 @@ For a Declarative API application, use the workload resource with
 `engine = "declared"`, an explicit `owner`, and a JSON `document`.
 
 ```hcl
+# This resource sends one application document to the Declarative API.
 resource "bigipcontrol_workload" "shop" {
   name     = "shop"
   engine   = "declared"
+  # Only a resource with the same owner can change this application later.
   owner    = "payments"
+  # The document gives the partition and the name of the application.
   document = file("shop.json")
 }
 ```
@@ -292,16 +334,22 @@ Classic iApps use `engine = "iapp"`. Supply an owner and the
 `iapp` settings instead of a workload document or placement.
 
 ```hcl
+# This resource makes one iApp service from a template that is on the device.
 resource "bigipcontrol_workload" "shop_service" {
   name                = "shop-service"
   engine              = "iapp"
+  # Only a resource with the same owner can change this service later.
   owner               = "payments"
+  # The library cannot undo each effect of the template. This line accepts that.
   accept_irreversible = true
   iapp = {
     name               = "/Common/shop"
     template           = "/Common/web"
+    # The apply stops if the template is not at the generation that you reviewed.
     generation         = 5
+    # This is the name of an environment variable. It has the parameters.
     parameters_env     = "SHOP_IAPP_PARAMETERS"
+    # Change this name when you change the parameters.
     parameters_version = "r1"
   }
 }
@@ -323,13 +371,17 @@ An existing iApps LX block uses `engine = "iapps_lx"` and an explicit
 lifecycle action.
 
 ```hcl
+# This resource activates a block that exists and is not active.
 resource "bigipcontrol_workload" "shop_block" {
   name                = "shop-block"
   engine              = "iapps_lx"
   owner               = "payments"
+  # The library cannot undo the work of the block. This line accepts that.
   accept_irreversible = true
   iapps_lx = {
+    # This is the ID of the block on the device.
     block_id = "9ec8ded9-3d05-4822-92df-ae6b104a1854"
+    # The other actions are `deactivate` and `delete`.
     action   = "activate"
   }
 }
@@ -344,6 +396,7 @@ To create an unbound iApps LX instance, use `iapps_lx.action = "create"`
 with the reviewed creation settings.
 
 ```hcl
+# This resource makes a new block from an iApps LX template.
 resource "bigipcontrol_workload" "shop_instance" {
   name                = "shop-instance"
   engine              = "iapps_lx"
@@ -353,9 +406,13 @@ resource "bigipcontrol_workload" "shop_instance" {
     action = "create"
     creation = {
       name               = "shop"
+      # This is the ID of the template on the device.
       template           = "91f50c46-cbc2-45cc-a086-e9ef9383eb3e"
+      # The apply stops if the template is not at the generation that you reviewed.
       generation         = 6
+      # This is the name of an environment variable. It has the inputs.
       parameters_env     = "SHOP_LX_INPUTS"
+      # Change this name when you change the inputs.
       parameters_version = "r1"
     }
   }
@@ -395,25 +452,31 @@ workload across the selected authorities. Pass the resulting `approval` to
 document, placement, policy and irreversible acceptance in both blocks.
 
 ```hcl
+# The preview and the change must have the same inputs. Thus both use these values.
 locals {
   release  = "checkout-r42"
   workload = file("checkout.yaml")
 }
 
+# The plan shows what the stage will do on the two devices.
 data "bigipcontrol_workload_stage_preview" "checkout" {
   release     = local.release
   stage       = "edge"
+  # The stage changes the devices in this order.
   authorities = ["east-a", "west-a"]
+  # The document names two roles. This line gives each role a device.
   placement   = { primary = "east-a", secondary = "west-a" }
   document    = local.workload
 }
 
+# The apply makes the change that the preview showed.
 resource "bigipcontrol_workload_stage" "checkout" {
   release     = local.release
   stage       = "edge"
   authorities = ["east-a", "west-a"]
   placement   = { primary = "east-a", secondary = "west-a" }
   document    = local.workload
+  # The apply stops if the devices are no longer as in the preview.
   approval    = data.bigipcontrol_workload_stage_preview.checkout.approval
 }
 ```
@@ -440,30 +503,42 @@ reports the captured revision, peer readback and serving member from the journal
 
 ## WAF policies on a pair
 
-**Known limit:** if the device group of the pair has `asm-sync` enabled, do not use
-`bigipcontrol_asm_policy` or a workload to change a WAF policy that serves traffic.
-The apply reports success, but the change is lost on the second unit without a warning.
+**Known limit:** the library refuses to change a WAF policy that serves traffic if a device
+group of the pair has `asm-sync` enabled. `terraform plan` then has the error
+`bigip.copy.synchronised`, or `bigip.copy.sync-unread` if the library cannot read the setting.
 
-The library changes such a policy through a copy, and the LTM policy then names the
-copy. The run ends as committed, and both units read back correctly. Some seconds later
-BIG-IP replaces the WAF configuration of the second unit, and the copy there gets the
-values of a new policy: it blocks, with learning on. After a failover, that unit can
-block requests that your policy permits. The preview and `terraform plan` do not show this.
-
+The library changes such a policy through a copy. With `asm-sync` enabled, BIG-IP later
+replaces the copy on the second unit with a new policy, which can block requests that your
+policy permits. Keep `asm-sync` disabled for as long as traffic uses a copy.
 `asm-sync` is disabled by default. This command shows the value for each device group:
 
 ```text
+# This command only reads. It shows `asm-sync` for each device group.
 tmsh list cm device-group asm-sync
 ```
 
 With `asm-sync` disabled, the lab changed the policy on both units with one workload
-stage, and each unit served the new policy after a failover. A later SDK version will
-refuse the change if `asm-sync` is enabled.
+stage, and each unit served the new policy after a failover.
 
-The rule of the LTM policy names the copy after each such change, on a single device too.
-If a workload document sets the `actions` of that rule, write the new name there before
-you apply the document again. With the old name, traffic goes back to the old WAF policy.
-The preview shows this change of `actions`, but does not stop it.
+## Copies that take the place of a policy
+
+A change of a WAF policy or an Access policy that serves traffic can go through a copy. The
+library copies the policy, changes the copy, and gives it the traffic in one step. The copy has
+the name of the original and a suffix, such as `/Common/shop_g0123456789ab`. The original stays
+on the device without a change.
+
+With the original name in your files:
+
+- The same configuration again changes nothing, because the library compares it with the copy.
+- An LTM policy rule or a virtual server that names the original keeps the copy. The plan warns
+  with `bigip.copy.kept` if the library made that choice.
+- If you remove the Access profile from the `profiles` of a virtual server, the copy is removed from it.
+- The next change of the policy fails with `bigip.copy.superseded`, and the error names the copy. To make
+  the change, take the original out of the state with a `removed` block, and import the copy by its name.
+
+A destroy for an original that has a copy fails, and the error names the copy. A delete of
+the original would leave the copy in use. First take the copy out of each virtual server and LTM
+policy that names it, and delete the copy.
 
 ## Catalogue objects
 
@@ -472,13 +547,17 @@ Use the full partition-qualified object name. A data source reads the observed
 fields and leaves unavailable fields unset.
 
 ```hcl
+# This block only reads a node that is on the device.
 data "bigipcontrol_ltm_node" "existing" {
   name = "/Common/web1"
 }
 
+# This resource makes a pool, and manages it from then on.
 resource "bigipcontrol_ltm_pool" "backend" {
   name                = "/Common/backend"
+  # Terraform manages only the attributes that you give here.
   load_balancing_mode = "round-robin"
+  # Some changes have no way back. This line accepts them. The plan names each one.
   accept_irreversible = true
 }
 ```
@@ -518,15 +597,21 @@ DNS servers, DNS pools and wide IPs have no resource of their own. Create them,
 with their plain fields, in the native `document` of a `bigipcontrol_workload`:
 
 ```yaml
+# This is the version of the document format.
 version: 1
 application: checkout-dns
+# Only a workload with the same owner can change these objects later.
 owner: payments
 components:
+  # The pool has the addresses for the answers.
   answers:
     kind: gtm/pool/a
+    # The `placement` of the resource gives this role a device.
     role: dns
     name: /Common/checkout
+    # A client can keep an answer for 30 seconds.
     spec: {ttl: 30}
+  # The wide IP is the name that clients ask for.
   site:
     kind: gtm/wideip/a
     role: dns
@@ -552,6 +637,7 @@ Builds before the first release had the address `bitwisecook/bigipcontrol`. Chan
 `source` in the configuration, and then the address in each state, once:
 
 ```bash
+# Give the resources in the state the new address of the provider.
 terraform state replace-provider bitwisecook/bigipcontrol bitwisecook/bigip-control
 ```
 
@@ -579,10 +665,13 @@ a plan that replaces the group under the same name, because an iRule can still u
 Create the new group first, and let the iRule take its name from the resource:
 
 ```hcl
+# A new file needs a new group. Thus the name has a version.
 resource "bigipcontrol_ltm_data_group_external" "hosts" {
   name               = "/Common/hosts_v2"
+  # This is the file of the new version, which must already be on the device.
   external_file_name = "/Common/hosts_v2"
 
+  # Terraform makes the new group before it deletes the old one.
   lifecycle { create_before_destroy = true }
 }
 ```
@@ -608,3 +697,8 @@ source of the value first, for example with `-target`.
 The generated schemas have no attribute for a secret field. Terraform keeps
 each attribute in its state, also a sensitive one. Protected inputs come from
 environment variables, and the plan has only the variable name and the version.
+
+**Files of earlier SDK versions:** before SDK v4 the library did not know that some fields are
+secrets, such as SNMP communities, bind passwords, and access and API keys. Thus a journal,
+a log or a saved plan or state of an earlier version can have their values. Protect or
+delete these files. If other people could read them, change the secrets on the device.

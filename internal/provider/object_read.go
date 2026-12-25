@@ -5,6 +5,8 @@ package provider
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/bitwisecook/bigip-control-rs/bindings/go/adaptor/native"
 	catalogue "github.com/bitwisecook/terraform-provider-bigip-control/internal/schema"
@@ -130,6 +132,89 @@ func (c *client) readObject(ctx context.Context, kind, name string) (*native.Obs
 	return observation, view, nil
 }
 
+// hasCopies reports a kind that the library can change through a copy.
+func hasCopies(kind string) bool { return kind == "asm/policy" || kind == "apm/profile/access" }
+
+// copiesOf returns the copies of a policy or profile that the device has.
+func (c *client) copiesOf(ctx context.Context, kind, name string) ([]*native.Observation, *native.View, error) {
+	device, err := c.adaptor.Device(c.authority)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer device.Close()
+	view, err := device.Load(ctx, native.LoadOptions{Kinds: []string{kind}})
+	if err != nil {
+		return nil, nil, fmt.Errorf("look for a copy of %s: %w", name, err)
+	}
+	var copies []*native.Observation
+	for _, key := range view.Keys() {
+		suffix, ok := strings.CutPrefix(key.Name, name)
+		if key.Kind != kind || !ok || !copySuffix.MatchString(suffix) {
+			continue
+		}
+		if found, ok := view.Get(key); ok && found.Presence() == native.Present {
+			copies = append(copies, found)
+		}
+	}
+	return copies, view, nil
+}
+
+// refuseDeleteWithCopy stops the delete of a policy or profile that has a copy.
+// The delete names only the original, so traffic would keep the copy, and
+// Terraform would no longer know about it.
+func (c *client) refuseDeleteWithCopy(ctx context.Context, kind, name string) error {
+	if !hasCopies(kind) {
+		return nil
+	}
+	copies, view, err := c.copiesOf(ctx, kind, name)
+	if err != nil {
+		return err
+	}
+	defer view.Close()
+	if len(copies) == 0 {
+		return nil
+	}
+	var names []string
+	for _, one := range copies {
+		names = append(names, one.Key().Name)
+	}
+	slices.Sort(names)
+	return fmt.Errorf("the device has %s, a copy of %s %s that an earlier change made, and traffic can use it. "+
+		"A delete of the original does not remove the copy. First take the copy out of each virtual server and "+
+		"LTM policy that names it, and delete the copy. Then plan again",
+		strings.Join(names, ", "), kind, name)
+}
+
+// refuseEntriesOfCopy stops the removal of an entry that only a copy has. The
+// original has nothing to remove, so the library would report no change.
+func (c *client) refuseEntriesOfCopy(ctx context.Context, observed *native.Observation, config objectConfig) error {
+	removed := make(map[string]string)
+	for _, entries := range config.parts {
+		for name, part := range entries {
+			if part.fields == nil && entryOf(observed, part.kind, name) == nil {
+				removed[name] = part.kind
+			}
+		}
+	}
+	if len(removed) == 0 {
+		return nil
+	}
+	copies, view, err := c.copiesOf(ctx, observed.Key().Kind, observed.Key().Name)
+	if err != nil {
+		return err
+	}
+	defer view.Close()
+	for _, one := range copies {
+		for name, kind := range removed {
+			if entryOf(one, kind, name) != nil {
+				return fmt.Errorf("%s has the entry %s, and %s does not. Traffic can use the copy, so remove the entry there",
+					one.Key().Name, name, observed.Key().Name)
+			}
+		}
+	}
+	return nil
+}
+
 func objectType(spec catalogue.Resource) basetypes.ObjectType {
 	return spec.Schema().Type().(basetypes.ObjectType)
 }
@@ -164,7 +249,7 @@ func projectField(ctx context.Context, typ attr.Type, field catalogue.Field, obs
 				continue
 			}
 			values := project(ctx, element, field.Parts, part.Observation, diags)
-			values["name"] = types.StringValue(part.Name)
+			values["name"] = types.StringValue(entryName(part))
 			item, itemDiags := types.ObjectValue(element.AttrTypes, values)
 			diags.Append(itemDiags...)
 			entries = append(entries, item)
